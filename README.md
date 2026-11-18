@@ -6,11 +6,24 @@ It ships with a CompTIA Security+ SY0-701 pack. Other exams are just another JSO
 
 ## How it works
 
-- **Two models, cross-checked.** One model writes a multiple-choice question for a specific exam topic. A second model answers the same question on its own. If it disagrees with the answer key, or calls the question flawed, the question is marked **DISPUTED** and left out of your score. Different model families rarely make the same mistake, so a disagreement is a signal to check the source.
+- **Terminal or browser.** Same engine, same history. `cert-quiz` runs in the terminal; `cert-quiz --web` opens a local browser version with drag-and-drop PBQs.
+- **Two models, cross-checked.** One model writes a question for a specific exam topic. A second model answers the same question on its own. If it disagrees with the answer key, or calls the question flawed, the question is marked **DISPUTED** and left out of your score. Different model families rarely make the same mistake, so a disagreement is a signal to check the source.
 - **Covers the whole syllabus.** Each question targets one topic from the pack (385 topics in the SY0-701 pack), unseen and recently-missed topics first.
 - **Adapts to you.** Mastery per objective is recency-weighted (7-day half-life). Weak objectives come up 3–4x as often as mastered ones while keeping the exam's domain weighting. Difficulty is set per objective (easy < 50%, exam level 50–85%, hard > 85%).
-- **Spaced review.** Missed questions come back after 1, 3 and 7 days and retire after three correct reviews.
-- **Honest scoring.** After a correct answer you can mark it as a guess. A guess counts half, goes into the review queue, and resets a review cycle.
+- **Performance-based questions.** Multiple response (choose 2–3), ordering, matching (with unused distractors) and table classification, with partial credit. Pick the mix: `-n 20 --pbq 4`.
+- **Understanding ratings.** After a correct answer you rate how well you understood it, 1–5:
+
+  | Rating | Meaning | Counts as | Review |
+  |---|---|---|---|
+  | 1 | Guessed | 25% | back tomorrow, cycle resets |
+  | 2 | Narrowed it down, unsure | 50% | back tomorrow, cycle resets |
+  | 3 | Partly understand | 75% | in 3 days |
+  | 4 | Understand it | 100% | moves forward a step |
+  | 5 | Could explain it to someone | 100% | skips a step |
+
+- **Spaced review.** Misses and low ratings come back after 1, 3 and 7 days and retire after the 7-day step.
+- **Timer.** `--timer 20` puts a countdown on any session and compares your pace with the real exam's.
+- **Exam simulation.** Prepare a full exam in advance (`--prepare-exam`, resumable, regenerates items the checker disputes), then take it like the real thing: PBQs first, flag for review, jump between questions, one timer, no feedback until you submit, then a domain breakdown, a rough scaled-score estimate and a walkthrough of what you missed.
 - **No answer-position bias.** Options are shuffled locally, because models put the right answer in the same slot far too often.
 - **No waiting.** The next question is generated (and checked) while you answer the current one. After each answer you can ask the tutor follow-up questions.
 
@@ -48,20 +61,29 @@ read -rs JSAI_X3_API_KEY && export JSAI_X3_API_KEY
 | Command | What it does |
 |---|---|
 | `cert-quiz --check` | Test both endpoints |
+| `cert-quiz --web` | Browser version on `127.0.0.1:8765` (`--port`, `--no-open`) |
 | `cert-quiz` | 10 adaptive questions |
+| `cert-quiz -n 20 --pbq 4` | 20 items, 4 of them performance-based |
+| `cert-quiz -n 25 --timer 25` | Timed session (minutes) |
 | `cert-quiz -n 25` | 25 adaptive questions |
 | `cert-quiz --mode exam -n 90` | Mock exam: pure exam weighting, no adaptation |
 | `cert-quiz --mode weak -n 15` | Mostly your weakest objectives |
 | `cert-quiz --domain 5` / `--objective 5.2` | Limit to a domain or drill one objective |
 | `cert-quiz --difficulty hard` | Force a difficulty (default `auto`) |
-| `cert-quiz --review 20` | Missed/guessed questions due today (`--all` to review early) |
+| `cert-quiz --review 20` | Missed and low-understanding items due today (`--all` to review early) |
+| `cert-quiz --prepare-exam` | Build a full exam bank (pack default, e.g. 90 items with 5 PBQs; `-n`/`--pbq` to change). Takes a while; Ctrl+C and rerun to resume |
+| `cert-quiz --exam-sim` | Take the next prepared exam (`--timer 0` for untimed, `--exam FILE` to choose, `--list-exams`) |
 | `cert-quiz --stats` | Mastery per objective, next difficulty, weakest topics, review queue, coverage |
 | `cert-quiz --list-packs` / `--pack NAME` | List or choose exam packs |
 | `cert-quiz --fast` | Turn off model "thinking" (faster, less careful) |
 
-During a quiz: `A`–`D` answers, `s` skips, `q` quits. After a correct answer press Enter if you knew it, `g` if you guessed.
+During a quiz: type the letter(s) (`B`, or `C,A,D,B` for PBQs), `s` skips, `q` quits, then rate 1–5 after a correct answer. In an exam simulation, commands are words so they never clash with answers: `next`, `back`, `go 12`, `flag`, `clear`, `list`, `submit`; use `-` to leave part of a PBQ blank (`B,-,A`).
 
-History is stored per pack in `~/.local/share/cert-quiz/<pack>/history.jsonl` (mode 600).
+### Browser version security
+
+`--web` binds to `127.0.0.1` only. The model URLs and API keys stay in the server process. Each run prints a link with a random token in the URL fragment; every API call must carry it, the Host header is checked (blocks DNS rebinding), and a strict Content-Security-Policy allows only the app's own script and stylesheet. Model output is rendered as text, never as HTML. Don't use `--host 0.0.0.0` on a network you don't control: it's plain HTTP.
+
+History is stored per pack in `~/.local/share/cert-quiz/<pack>/history.jsonl` (mode 600); prepared exams in `.../<pack>/exams/`.
 
 ## Exam packs
 
@@ -75,15 +97,16 @@ A pack is a JSON file in `packs/`:
   "style": "Guidance for the question writer about exam style and terminology.",
   "domains": {"1": {"name": "General Security Concepts", "weight": 12}},
   "objectives": {"1.1": "Compare and contrast various types of security controls."},
-  "topics": {"1.1": ["technical controls", "preventive controls"]}
+  "topics": {"1.1": ["technical controls", "preventive controls"]},
+  "exam": {"minutes": 90, "questions": 90, "pbq": 5, "scale": [100, 900], "passing": 750}
 }
 ```
 
-Objective ids are `<domain>.<n>`. Weights are the exam's domain percentages. Topics are optional; without them the objective text is used.
+Objective ids are `<domain>.<n>`. Weights are the exam's domain percentages. Topics are optional; without them the objective text is used. `exam` is optional (the values above are the defaults) and drives the exam simulation and pace comparisons.
 
 ## Limits
 
-- Questions are model-written: useful for recall and weak-spot finding, **not** calibrated to the real exam, and no performance-based questions. Use a human-written timed practice exam before booking.
+- Questions are model-written: useful for recall and weak-spot finding, **not** calibrated to the real exam. PBQs here are structured text tasks; the real exam's simulations (terminals, network diagrams) are richer. The scaled score is a linear estimate, not CompTIA's formula. Use a human-written timed practice exam before booking.
 - The cross-check catches some bad questions, not all. When a keyed answer contradicts official material, trust the official material.
 - API keys go over plain HTTP if your endpoint is plain HTTP. Put TLS in front of the server if the network isn't yours.
 
