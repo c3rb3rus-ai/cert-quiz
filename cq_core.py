@@ -20,7 +20,7 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 DEFAULT_PACK = "sy0-701"
 ROOT = Path(__file__).resolve().parent
 PACKS_DIR = ROOT / "packs"
@@ -1030,6 +1030,7 @@ class ExamSession:
         per_dom = defaultdict(lambda: [0.0, 0])
         total = 0.0
         results = []
+        per_item_secs = round((time.time() - self.started) / max(1, len(self.items)), 1)
         for i, q in enumerate(self.items):
             resp = self.answers.get(i)
             sc = score_item(q, resp) if resp is not None else 0.0
@@ -1044,7 +1045,7 @@ class ExamSession:
                             "objective": q["objective"], "topic": q.get("topic", ""),
                             "concept": q.get("concept", ""), "difficulty": "exam",
                             "result": "wrong" if result == "skipped" else result,
-                            "score": round(sc, 3), "response": resp, "secs": None, "question": q})
+                            "score": round(sc, 3), "response": resp, "secs": per_item_secs, "question": q})
             results.append({"n": i + 1, "type": qtype(q), "objective": q["objective"],
                             "score": round(sc, 2), "your_answer": answer_letters(q, resp) if resp is not None else None,
                             "correct_answer": answer_letters(q, q["answer"]), "flagged": i in self.flags,
@@ -1117,3 +1118,371 @@ def stats_data() -> dict:
             "coverage": [len(covered), sum(len(v) for v in TOPICS.values())],
             "disputed": sum(1 for r in hist if r.get("result") == "disputed"),
             "exams": [{"file": x["file"], "taken": x["taken"]} for x in exams]}
+
+
+# --------------------------------------------------------------------------
+# Settings (per pack): daily study minutes, exam date
+# --------------------------------------------------------------------------
+DEFAULT_SETTINGS = {"daily_minutes": 60, "exam_date": None}
+
+
+def _write_private(path: Path, text: str) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text)
+    os.chmod(tmp, 0o600)
+    tmp.replace(path)
+
+
+def load_settings() -> dict:
+    try:
+        s = json.loads((data_dir() / "settings.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        s = {}
+    return {**DEFAULT_SETTINGS, **{k: v for k, v in s.items() if k in DEFAULT_SETTINGS}}
+
+
+def save_settings(**kw) -> dict:
+    s = load_settings()
+    if "daily_minutes" in kw and kw["daily_minutes"] is not None:
+        m = int(kw["daily_minutes"])
+        if not 5 <= m <= 600:
+            raise ValueError("daily minutes must be 5-600")
+        s["daily_minutes"] = m
+    if "exam_date" in kw:
+        d = kw["exam_date"]
+        if d in (None, "", "none"):
+            s["exam_date"] = None
+        else:
+            s["exam_date"] = dt.date.fromisoformat(str(d)).isoformat()
+    _write_private(data_dir() / "settings.json", json.dumps(s))
+    return s
+
+
+# --------------------------------------------------------------------------
+# Readiness: a score that moves with every session, and an honest time-to-ready range
+# --------------------------------------------------------------------------
+READY_TARGET = 0.85        # per domain, matches the "85% in every domain" rule
+READY_MIN_ITEMS = 20       # graded items per domain before a domain can count as ready
+UNTESTED_VALUE = 0.4       # objectives never tested count as weak, not as average
+PRIOR_RATE = (1.5, 4.0)    # assumed readiness points per study hour until there is data
+
+
+def practice_minutes(hist: list[dict]) -> float:
+    return sum(float(r.get("secs") or 0) for r in hist) / 60
+
+
+def readiness(hist: list[dict] | None = None) -> dict:
+    hist = load_history() if hist is None else hist
+    m = mastery(hist)
+    raw = defaultdict(int)
+    for r in graded(hist):
+        raw[dom_of(r["objective"])] += 1
+    doms, tot, wsum = [], 0.0, 0.0
+    for d, (name, w) in DOMAINS.items():
+        objs = [o for o in OBJECTIVES if dom_of(o) == d]
+        vals, untested = [], 0
+        for o in objs:
+            rs, rn = m.get(o, (0.5, 0.0))
+            if rn < 0.5:
+                untested += 1
+                vals.append(UNTESTED_VALUE)
+            else:
+                vals.append(rs)
+        score = sum(vals) / len(vals)
+        n = raw.get(d, 0)
+        doms.append({"domain": d, "name": name, "weight": w, "score": round(100 * score, 1),
+                     "items": n, "untested_objectives": untested,
+                     "ready": score >= READY_TARGET and n >= READY_MIN_ITEMS,
+                     "confidence": "low" if n < 10 else ("medium" if n < READY_MIN_ITEMS else "high")})
+        tot += w * score
+        wsum += w
+    overall = tot / wsum if wsum else 0.0
+    weakest = min(doms, key=lambda x: x["score"]) if doms else None
+    capped = False
+    if weakest and weakest["score"] < 70 and overall * 100 > weakest["score"] + 10:
+        overall, capped = (weakest["score"] + 10) / 100, True
+    lo, hi = PACK["exam"]["scale"]
+    baseline = any(r.get("mode") == "examsim" for r in hist)
+    return {"score": round(100 * overall, 1), "target": 100 * READY_TARGET, "domains": doms,
+            "weakest": weakest["domain"] if weakest else None, "capped": capped,
+            "scaled_estimate": round(lo + (hi - lo) * overall), "passing": PACK["exam"]["passing"],
+            "baseline_taken": baseline, "graded": sum(raw.values()),
+            "practice_minutes": round(practice_minutes(hist)),
+            "ready": baseline and all(x["ready"] for x in doms)}
+
+
+def _snap_path() -> Path:
+    return data_dir() / "readiness.jsonl"
+
+
+def load_snapshots() -> list[dict]:
+    p = _snap_path()
+    if not p.exists():
+        return []
+    out = []
+    for line in p.read_text().splitlines():
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass
+    return out
+
+
+def snapshot_readiness() -> tuple[float | None, dict]:
+    """Record the current readiness (call after each session). Returns (previous score, report)."""
+    snaps = load_snapshots()
+    prev = snaps[-1]["score"] if snaps else None
+    rep = readiness_report()
+    cur = {"ts": now_iso(), "score": rep["score"], "minutes": rep["practice_minutes"]}
+    if not snaps or snaps[-1]["score"] != cur["score"] or snaps[-1]["minutes"] != cur["minutes"]:
+        p = _snap_path()
+        new = not p.exists()
+        with p.open("a") as f:
+            f.write(json.dumps(cur) + "\n")
+        if new:
+            os.chmod(p, 0o600)
+    return prev, rep
+
+
+def estimate(r: dict, snaps: list[dict], settings: dict) -> dict:
+    gap = max(0.0, r["target"] - r["score"])
+    lagging = [d for d in r["domains"] if not d["ready"]]
+    daily = settings["daily_minutes"]
+    out = {"gap": round(gap, 1), "daily_minutes": daily, "days_low": None, "days_high": None}
+    if r["ready"]:
+        out.update(basis="done", confidence="high",
+                   note="Every domain is at 85%+ with 20+ items. Confirm with a human-written timed practice exam.")
+        return out
+    if gap == 0:
+        gap = 3.0   # overall is high but some domain lags or lacks items
+    now = dt.datetime.now()
+    recent = [s for s in snaps if (now - parse_ts(s)).days <= 21]
+    rate = None
+    if len(recent) >= 4:
+        span_days = (parse_ts(recent[-1]) - parse_ts(recent[0])).total_seconds() / 86400
+        span_min = recent[-1]["minutes"] - recent[0]["minutes"]
+        if span_days >= 3 and span_min >= 60:
+            xs = [s["minutes"] for s in recent]
+            ys = [s["score"] for s in recent]
+            mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+            den = sum((x - mx) ** 2 for x in xs)
+            slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / den * 60 if den else 0.0
+            if slope <= 0.3:
+                out.update(basis="measured", confidence="medium",
+                           note=f"No measurable improvement over the last {len(recent)} sessions. More of "
+                                "the same won't fix it: work the study guide's misses and labs, then review.")
+                return out
+            rate = (slope * 0.65, slope * 1.4)
+            out.update(basis="measured", confidence="high" if span_days >= 7 else "medium",
+                       rate=round(slope, 2))
+    if rate is None:
+        rate = PRIOR_RATE
+        out.update(basis="assumed", confidence="low",
+                   note="Assumes 1.5-4 readiness points per study hour until about a week of sessions "
+                        "gives a measured rate.")
+    hours_lo, hours_hi = gap / rate[1], gap / rate[0]
+    out["days_low"] = max(1, -(-int(hours_lo * 60) // daily))
+    out["days_high"] = max(out["days_low"], -(-int(hours_hi * 60) // daily))
+    if lagging:
+        out["lagging"] = [d["domain"] for d in lagging]
+    return out
+
+
+def readiness_report() -> dict:
+    hist = load_history()
+    r = readiness(hist)
+    settings = load_settings()
+    r["estimate"] = estimate(r, load_snapshots(), settings)
+    r["settings"] = settings
+    if settings["exam_date"]:
+        left = (dt.date.fromisoformat(settings["exam_date"]) - dt.date.today()).days
+        r["exam_days_left"] = left
+        e = r["estimate"]
+        if r["ready"]:
+            r["exam_verdict"] = "ready"
+        elif e["days_high"] is not None and e["days_high"] <= left:
+            r["exam_verdict"] = "on track"
+        elif e["days_low"] is not None and e["days_low"] <= left:
+            r["exam_verdict"] = "tight"
+        else:
+            r["exam_verdict"] = "unlikely by this date; plan to move it"
+    if not r["baseline_taken"]:
+        r["next_step"] = "Take a full baseline exam first (--prepare-exam, then --exam-sim)."
+    elif not r["ready"]:
+        w = next(d for d in r["domains"] if d["domain"] == r["weakest"])
+        r["next_step"] = f"Work the study guide for domain {w['domain']} ({w['name']}), then quiz it."
+    else:
+        r["next_step"] = "Take a human-written timed practice exam to confirm."
+    return r
+
+
+# --------------------------------------------------------------------------
+# Adaptive study guide: only what you don't know yet, rebuilt from your results
+# --------------------------------------------------------------------------
+GUIDE_LOOKBACK_DAYS = 45
+
+
+def _notes_path() -> Path:
+    return data_dir() / "notes.json"
+
+
+def load_notes() -> dict:
+    try:
+        return json.loads(_notes_path().read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def misses_by_objective(hist: list[dict]) -> dict:
+    """Latest state of each item answered wrong or with low understanding (1-3), unless fixed since."""
+    cutoff = dt.datetime.now() - dt.timedelta(days=GUIDE_LOOKBACK_DAYS)
+    latest = {}
+    for r in hist:
+        if r.get("result") not in ("correct", "wrong") or parse_ts(r) < cutoff:
+            continue
+        latest[item_key(r["question"])] = r
+    out = defaultdict(list)
+    for r in latest.values():
+        rt = rating_of(r)
+        if r["result"] == "correct" and (rt is None or rt >= 4):
+            continue
+        q = r["question"]
+        resp = r.get("response")
+        out[r["objective"]].append({
+            "date": r["ts"][:10], "type": qtype(q), "topic": r.get("topic", ""),
+            "concept": r.get("concept", ""), "question": render_text(q),
+            "your_answer": answer_letters(q, resp) if resp is not None else None,
+            "correct_answer": answer_letters(q, q["answer"]),
+            "status": "wrong" if r["result"] == "wrong" else f"right but rated {rt}/5",
+            "explanation": explanation(q)})
+    for v in out.values():
+        v.sort(key=lambda x: x["date"], reverse=True)
+    return out
+
+
+def study_guide(hist: list[dict] | None = None) -> dict:
+    hist = load_history() if hist is None else hist
+    m = mastery(hist)
+    ts = topic_state(hist)
+    misses = misses_by_objective(hist)
+    notes = load_notes()
+    per_dom = defaultdict(int)
+    for o in OBJECTIVES:
+        per_dom[dom_of(o)] += 1
+    raw = defaultdict(int)
+    for r in graded(hist):
+        raw[r["objective"]] += 1
+    items, mastered = [], []
+    for o, text in OBJECTIVES.items():
+        rs, rn = m.get(o, (0.5, 0.0))
+        tested = rn >= 0.5
+        weakness = (1 - rs) if tested else 0.6
+        if tested and raw[o] >= 3 and rs >= READY_TARGET and not misses.get(o):
+            mastered.append({"objective": o, "text": text, "recent": round(100 * rs)})
+            continue
+        topics = TOPICS.get(o, [])
+        weak_topics = [t for t in sorted(topics, key=lambda t: -ts[(o, t)]["miss"]) if ts[(o, t)]["miss"] > 0.3]
+        unseen = [t for t in topics if ts[(o, t)]["n"] == 0]
+        status = "untested" if not tested else ("weak" if rs < 0.7 else "almost")
+        items.append({
+            "objective": o, "text": text, "domain": dom_of(o), "domain_name": DOMAINS[dom_of(o)][0],
+            "status": status, "recent": round(100 * rs) if tested else None, "answered": raw[o],
+            "priority": round(100 * DOMAINS[dom_of(o)][1] / per_dom[dom_of(o)] * weakness, 1),
+            "weak_topics": weak_topics[:6], "unseen_topics": len(unseen), "total_topics": len(topics),
+            "misses": misses.get(o, [])[:8],
+            "read": [f"{x['name']}: {x['pointer'].format(objective=o)}" for x in PACK.get("resources", [])],
+            "lab": PACK.get("labs", {}).get(o), "notes": notes.get(o)})
+    items.sort(key=lambda x: -x["priority"])
+    return {"pack": PACK["name"], "generated": now_iso(), "objectives": items, "mastered": mastered}
+
+
+def write_notes(gen, ver, objective: str, think: bool = True) -> dict:
+    """Short model-written notes for one weak objective, cross-checked by the checker model."""
+    if objective not in OBJECTIVES:
+        raise PackError(f"Unknown objective {objective}")
+    hist = load_history()
+    ts = topic_state(hist)
+    topics = TOPICS.get(objective, [])
+    weak = [t for t in sorted(topics, key=lambda t: -ts[(objective, t)]["miss"]) if ts[(objective, t)]["miss"] > 0.3][:5]
+    focus = weak or topics[:6]
+    missed = [x["concept"] or x["topic"] for x in misses_by_objective(hist).get(objective, [])][:8]
+    system = (f"You write short, accurate study notes for the {PACK['name']} exam. Use official exam "
+              "terminology. No fluff. Reply with ONLY a JSON object: {\"summary\": \"2-3 sentences\", "
+              "\"key_points\": [\"...\"], \"confusions\": [\"X vs Y: the difference\"], "
+              "\"exam_tip\": \"one sentence\"}. At most 6 key points and 4 confusions, each under 30 words.")
+    user = (f"Objective {objective}: {OBJECTIVES[objective]}\nFocus topics (the learner is weak here): "
+            f"{'; '.join(focus)}\nConcepts the learner recently missed: {'; '.join(missed) or 'none yet'}\n"
+            "Write the notes.")
+    last = None
+    for _ in range(3):
+        try:
+            n = extract_json(gen.chat([{"role": "system", "content": system},
+                                       {"role": "user", "content": user}], temperature=0.4, think=think))
+            note = {"summary": str(n["summary"]), "key_points": [str(x) for x in n.get("key_points", [])][:6],
+                    "confusions": [str(x) for x in n.get("confusions", [])][:4],
+                    "exam_tip": str(n.get("exam_tip", ""))}
+            break
+        except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
+            last = e
+    else:
+        raise ProviderError(f"{gen.name} did not return usable notes ({last})")
+    check = {"checker": None, "accurate": None, "issues": []}
+    if ver:
+        body = json.dumps(note, indent=1)
+        try:
+            v = extract_json(ver.chat([
+                {"role": "system", "content": f"You fact-check {PACK['name']} study notes. Reply with ONLY "
+                 "JSON: {\"accurate\": true|false, \"issues\": [\"specific error and the correction\"]}. "
+                 "Flag only real factual errors or misleading statements, not style."},
+                {"role": "user", "content": f"Objective {objective}: {OBJECTIVES[objective]}\nNotes:\n{body}"}],
+                temperature=0.1, max_tokens=2048, think=False))
+            check = {"checker": ver.name, "accurate": bool(v.get("accurate")),
+                     "issues": [str(x) for x in v.get("issues", [])][:6]}
+        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+            check = {"checker": ver.name, "accurate": None, "issues": ["checker reply unreadable"]}
+        except ProviderError as e:
+            check = {"checker": ver.name, "accurate": None, "issues": [str(e)]}
+    rec = {**note, "topics": focus, "writer": gen.name, "check": check, "ts": now_iso()}
+    allnotes = load_notes()
+    allnotes[objective] = rec
+    _write_private(_notes_path(), json.dumps(allnotes))
+    return rec
+
+
+def guide_markdown(g: dict, r: dict | None = None) -> str:
+    """The study guide as Markdown (for --guide-out)."""
+    L = [f"# Study guide: {g['pack']}", "", f"Generated {g['generated'][:16].replace('T', ' ')} from your quiz "
+         "history. Only what you haven't mastered; highest exam impact first.", ""]
+    if r:
+        e = r["estimate"]
+        L += [f"**Readiness {r['score']}%** (target {r['target']:.0f}% in every domain; "
+              f"rough scaled estimate {r['scaled_estimate']}, pass {r['passing']}).", ""]
+        if e.get("days_low"):
+            L += [f"Estimated {e['days_low']}-{e['days_high']} days at {e['daily_minutes']} min/day "
+                  f"({e['basis']}, {e['confidence']} confidence).", ""]
+        L += [f"Next step: {r['next_step']}", ""]
+    for o in g["objectives"]:
+        L += [f"## {o['objective']} {o['text']}", "",
+              f"Status: {o['status']}" + (f", recent {o['recent']}%" if o["recent"] is not None else "")
+              + f", {o['answered']} answered, {o['unseen_topics']}/{o['total_topics']} topics not seen yet.", ""]
+        if o["weak_topics"]:
+            L += ["Weak topics: " + "; ".join(o["weak_topics"]), ""]
+        if o["read"]:
+            L += ["Read: " + " | ".join(o["read"]), ""]
+        if o["lab"]:
+            L += ["Hands-on: " + o["lab"], ""]
+        n = o.get("notes")
+        if n:
+            ok = n["check"]["accurate"]
+            L += [f"Notes (model-written by {n['writer']}; checker: "
+                  + ("agrees" if ok else "FLAGGED: " + "; ".join(n["check"]["issues"]) if ok is False else "not checked")
+                  + ")", "", n["summary"], ""] + [f"- {x}" for x in n["key_points"]] + [""]
+            if n["confusions"]:
+                L += ["Don't confuse:"] + [f"- {x}" for x in n["confusions"]] + [""]
+        for x in o["misses"]:
+            L += [f"**Missed ({x['status']}, {x['date']}):**", "", "```", x["question"], "```",
+                  f"You: {x['your_answer'] or 'none'}  Key: {x['correct_answer']}", ""]
+            L += [f"    {line}" for line in x["explanation"]] + [""]
+    if g["mastered"]:
+        L += ["## Mastered (skipped)", ""] + [f"- {m['objective']} {m['text']} ({m['recent']}%)" for m in g["mastered"]]
+    return "\n".join(L) + "\n"

@@ -25,6 +25,8 @@ Typical use:
     cert_quiz.py --prepare-exam         # build a full exam in advance (slow; run overnight)
     cert_quiz.py --exam-sim             # take it: timed, flag/review, score report at the end
     cert_quiz.py --stats                # mastery, ratings, weak topics, review queue
+    cert_quiz.py --readiness            # readiness score + time-to-ready range
+    cert_quiz.py --guide                # adaptive study guide: only what you don't know yet
 """
 from __future__ import annotations
 
@@ -132,6 +134,18 @@ def print_summary(s: dict) -> None:
     print(f"History: {core.HISTORY}   Run --stats for the breakdown.")
 
 
+DONE_WORDS = {"", "q", "n", "no", "next", "done", "skip", "ok", "okay", "k", "thanks", "thank you", "ty",
+              "got it", "makes sense", "that makes sense", "understood", "cool", "next question", "continue",
+              "nope", "nothing", "all good", "good"}
+
+
+def is_done(msg: str) -> bool:
+    """True when the reply means 'move on' rather than a real follow-up question."""
+    m = msg.strip().lower().rstrip(".!")
+    return m in DONE_WORDS or (len(m.split()) <= 3 and "?" not in m and
+                               any(m.startswith(w) for w in ("ok", "got it", "makes sense", "thanks", "cool")))
+
+
 def run_session(sess: core.QuizSession, title: str) -> None:
     print(title)
     if getattr(sess, "due_reviews", 0):
@@ -158,9 +172,13 @@ def run_session(sess: core.QuizSession, title: str) -> None:
         if res["needs_rating"]:
             sess.rate(ask_rating())
         if sess.gen:
+            first = True
             while True:
-                msg = ask("  ask> ")
-                if not msg or msg.lower() in ("q", "n", "next", "done"):
+                if first:
+                    print("  Ask the tutor a follow-up, or press Enter for the next item.")
+                    first = False
+                msg = ask("  ask (Enter = next)> ")
+                if is_done(msg):
                     break
                 try:
                     print(wrap(sess.ask_tutor(msg), "  "))
@@ -172,6 +190,7 @@ def run_session(sess: core.QuizSession, title: str) -> None:
             break
     sess.flush()
     print_summary(sess.summary())
+    readiness_line()
 
 
 def run_exam(es: core.ExamSession) -> None:
@@ -232,6 +251,7 @@ def run_exam(es: core.ExamSession) -> None:
     print(f"Answered {rep['answered']}/{rep['total']} in {rep['minutes_used']} min")
     for d in rep["domains"]:
         print(f"  Domain {d['domain']}: {d['name']:<45} {d['pct']:>5}%  ({d['items']} items)")
+    readiness_line()
     if ask("\nWalk through the items you missed or flagged? (y/n) ").lower().startswith("y"):
         for r in rep["results"]:
             if r["score"] >= 1 and not r["flagged"]:
@@ -280,6 +300,88 @@ def print_stats() -> None:
         print("Exam simulations taken: " + ", ".join(x["taken"][:16] for x in s["exams"]))
 
 
+def bar(pct: float, width: int = 20) -> str:
+    n = max(0, min(width, round(width * pct / 100)))
+    return "#" * n + "." * (width - n)
+
+
+def print_readiness(r: dict) -> None:
+    e = r["estimate"]
+    print(f"Readiness: {r['score']}%  (target {r['target']:.0f}% in every domain)   "
+          f"rough scaled estimate {r['scaled_estimate']} (pass {r['passing']})")
+    if r["capped"]:
+        print("  Capped by your weakest domain: one weak domain can sink the real exam.")
+    print()
+    for d in r["domains"]:
+        mark = "READY" if d["ready"] else ("<- weakest" if d["domain"] == r["weakest"] else "")
+        print(f"  {d['domain']}. {d['name'][:44]:<44} {bar(d['score'])} {d['score']:5.1f}%  "
+              f"{d['items']:>3} items ({d['confidence']})  {mark}")
+    print()
+    if e.get("days_low"):
+        print(f"Estimated time to ready: {e['days_low']}-{e['days_high']} days at {e['daily_minutes']} min/day "
+              f"({e['basis']} rate, {e['confidence']} confidence).")
+    if e.get("note"):
+        print(wrap(e["note"]))
+    if "exam_days_left" in r:
+        print(f"Exam {r['settings']['exam_date']} is {r['exam_days_left']} day(s) away: {r['exam_verdict']}.")
+    print(f"Practice so far: {r['graded']} graded items, about {r['practice_minutes']} minutes.")
+    print(f"Next: {r['next_step']}")
+    print("Change inputs: --daily-minutes N, --exam-date YYYY-MM-DD.")
+
+
+def readiness_line() -> None:
+    """One line after every session so the score visibly moves."""
+    try:
+        prev, r = core.snapshot_readiness()
+    except OSError:
+        return
+    delta = "" if prev is None else f" ({r['score'] - prev:+.1f})"
+    e = r["estimate"]
+    est = f", est. {e['days_low']}-{e['days_high']} days ({e['confidence']} confidence)" if e.get("days_low") else ""
+    print(f"Readiness {r['score']}%{delta}{est}. --readiness for detail, --guide for what to study.")
+
+
+def print_guide(g: dict, top: int = 6) -> None:
+    objs = g["objectives"]
+    print(f"Study guide: {g['pack']}. {len(objs)} objective(s) to work on, {len(g['mastered'])} mastered and "
+          "skipped. Highest exam impact first.")
+    for o in objs[:top]:
+        print("\n" + "=" * WRAP)
+        rec = f"recent {o['recent']}%" if o["recent"] is not None else "not tested yet"
+        print(f"{o['objective']} {o['text']}\n  {o['status'].upper()}: {rec}, {o['answered']} answered, "
+              f"{o['unseen_topics']}/{o['total_topics']} topics not seen")
+        if o["weak_topics"]:
+            print(wrap("Weak topics: " + "; ".join(o["weak_topics"]), "  "))
+        for x in o["read"]:
+            print(wrap("Read: " + x, "  "))
+        if o["lab"]:
+            print(wrap("Hands-on: " + o["lab"], "  "))
+        n = o.get("notes")
+        if n:
+            ok = n["check"]["accurate"]
+            tag = "checker agrees" if ok else ("CHECKER FLAGGED: " + "; ".join(n["check"]["issues"]) if ok is False
+                                               else "not checked")
+            print(f"  Notes ({n['writer']}, {tag}):")
+            print(wrap(n["summary"], "    "))
+            for x in n["key_points"]:
+                print(wrap("- " + x, "    "))
+            for x in n["confusions"]:
+                print(wrap("vs: " + x, "    "))
+        for x in o["misses"][:3]:
+            print(f"  Missed ({x['status']}, {x['date']}): you {x['your_answer'] or 'none'}, key {x['correct_answer']}")
+            print(wrap(x["question"].split("\n")[0], "    "))
+            for line in x["explanation"]:
+                if line.startswith("*") or line.lstrip().startswith(("Tip", "1.", "2.", "3.", "4.", "5.", "6.")):
+                    print(wrap(line.strip(), "    "))
+        if len(o["misses"]) > 3:
+            print(f"  (+{len(o['misses']) - 3} more misses in --guide-out)")
+    if len(objs) > top:
+        print(f"\n{len(objs) - top} more objective(s): cert-quiz --guide-out guide.md writes the full guide.")
+    if not any(o.get("notes") for o in objs[:top]):
+        print("\nAdd checked notes for the top objectives: cert-quiz --notes 3 (uses both models).")
+
+
+
 def providers(args, need_checker=True):
     try:
         gen = core.Provider(args.provider, args.timeout)
@@ -320,6 +422,12 @@ def main() -> None:
     p.add_argument("--port", type=int, default=8765, help="web: port (default 8765)")
     p.add_argument("--no-open", action="store_true", help="web: don't open a browser")
     p.add_argument("--stats", action="store_true")
+    p.add_argument("--readiness", action="store_true", help="readiness score and time-to-ready estimate")
+    p.add_argument("--guide", action="store_true", help="adaptive study guide from your results")
+    p.add_argument("--guide-out", metavar="FILE", help="write the full study guide as Markdown")
+    p.add_argument("--notes", type=int, metavar="N", help="write checked notes for the top N guide objectives")
+    p.add_argument("--daily-minutes", type=int, metavar="N", help="save your daily study minutes (default 60)")
+    p.add_argument("--exam-date", metavar="YYYY-MM-DD", help="save your exam date ('none' to clear)")
     p.add_argument("--check", action="store_true", help="test connectivity to the models")
     p.add_argument("--objectives", action="store_true", help="list the pack's objectives")
     p.add_argument("--version", action="version", version=core.VERSION)
@@ -338,8 +446,30 @@ def main() -> None:
         for o, t in core.OBJECTIVES.items():
             print(f"{o}  {t}")
         return
+    if args.daily_minutes is not None or args.exam_date is not None:
+        try:
+            st = core.save_settings(daily_minutes=args.daily_minutes,
+                                    **({"exam_date": args.exam_date} if args.exam_date is not None else {}))
+        except ValueError as e:
+            sys.exit(f"Setting not saved: {e}")
+        print(f"Saved: {st['daily_minutes']} min/day, exam date {st['exam_date'] or 'not set'}.")
+        if not (args.readiness or args.guide or args.guide_out):
+            return
     if args.stats:
         print_stats()
+        return
+    if args.readiness:
+        print_readiness(core.readiness_report())
+        return
+    if args.guide or args.guide_out:
+        g = core.study_guide()
+        if args.guide_out:
+            out = Path(args.guide_out).expanduser()
+            out.write_text(core.guide_markdown(g, core.readiness_report()))
+            os.chmod(out, 0o600)
+            print(f"Wrote {out}")
+        else:
+            print_guide(g)
         return
     if args.list_exams:
         for x in core.list_exams():
@@ -395,6 +525,20 @@ def main() -> None:
                 ok = False
                 print(f"FAIL {e}")
         sys.exit(0 if ok else 1)
+    if args.notes:
+        g = core.study_guide()
+        for o in g["objectives"][:args.notes]:
+            print(f"Writing notes for {o['objective']} {o['text']}...")
+            try:
+                n = core.write_notes(gen, ver, o["objective"], not args.fast)
+            except core.ProviderError as e:
+                print(f"  {e}")
+                continue
+            ok = n["check"]["accurate"]
+            print("  checker agrees" if ok else ("  CHECKER FLAGGED: " + "; ".join(n["check"]["issues"])
+                                                 if ok is False else "  not checked"))
+        print("Done. They show in --guide and the browser's Study guide tab.")
+        return
     if args.prepare_exam:
         n = args.n if args.n != 10 else None
         pbq = args.pbq if args.pbq else None

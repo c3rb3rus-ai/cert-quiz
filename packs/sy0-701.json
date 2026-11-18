@@ -498,5 +498,45 @@
    "reporting and monitoring (initial, recurring)",
    "awareness program development and execution"
   ]
+ },
+ "resources": [
+  {
+   "name": "Professor Messer SY0-701 course (free videos and notes)",
+   "pointer": "the {objective} videos"
+  },
+  {
+   "name": "CompTIA SY0-701 exam objectives PDF",
+   "pointer": "objective {objective}"
+  }
+ ],
+ "labs": {
+  "1.1": "List the controls protecting one lab machine (disk encryption, firewall, logins, backups, locked room). Label each by category (technical, managerial, operational, physical) and type (preventive, detective, corrective, deterrent, compensating, directive). Find one gap and the control that would fill it.",
+  "1.2": "On a Linux lab box, demonstrate the CIA triad and AAA: compute sha256sum of a file, change one byte and compare (integrity); set file permissions so only one user can read it (confidentiality); read who logged in with `last` and `journalctl _COMM=sshd` (accounting).",
+  "1.3": "Write a one-page change request for a real lab change (e.g. a firewall rule or package upgrade): purpose, impact, test plan, backout plan, maintenance window, approval. Make the change, then record what happened against the plan.",
+  "1.4": "With openssl: create an AES-256 encrypted file and decrypt it; generate an RSA key pair, sign a file and verify the signature; build a self-signed certificate and inspect it with `openssl x509 -text`. Check a LUKS volume's cipher with `cryptsetup luksDump`.",
+  "2.1": "Pick three threat actors (nation-state, organized crime, hacktivist, insider, unskilled attacker, shadow IT). For each, write which of your own lab assets they would target, why, and the one control that hurts them most.",
+  "2.2": "Map the attack surface of one lab host: `ss -tulpn` for listening services, installed packages, open USB/Bluetooth, email/web exposure. Rank the vectors by likelihood and close or restrict one.",
+  "2.3": "Find a real vulnerability on a lab system: list outdated packages, then look one up on NVD and read its CVSS vector. Classify it (memory injection, misconfiguration, supply chain, etc.) and patch or mitigate it.",
+  "2.4": "In your own lab, make indicators and find them: fail 10 SSH logins and spot them in `journalctl -u ssh`; scan your own host with `nmap -sS` and find it in firewall logs. Write down which indicator maps to which attack.",
+  "2.5": "Apply three mitigations on a lab host and verify each: disable an unused service, apply least privilege to one account (sudo rules), enable a host firewall with default deny inbound. Test that each actually blocks what it should.",
+  "3.1": "Draw your lab as an architecture diagram: on-prem, any cloud or SaaS, containers or VMs, IoT. For each model note one security implication (shared responsibility, patch ownership, isolation).",
+  "3.2": "Segment something: put one lab device on its own VLAN or firewall zone, write the allow rules it needs, and prove other traffic is blocked. Note where you would place an IDS/IPS, jump server and proxy.",
+  "3.3": "Classify the data on one machine (public, private, sensitive, restricted). Protect one sensitive item two ways (encryption at rest and permissions or hashing) and explain which data state each control covers (at rest, in transit, in use).",
+  "3.4": "Back up a lab directory, delete it, and restore it; time the restore. Write the RPO and RTO you actually achieved, and how the 3-2-1 rule applies to your setup.",
+  "4.1": "Harden a fresh Linux VM against a baseline: patch, remove unneeded packages, SSH keys only, firewall default deny, automatic updates. Verify each item with a command and keep the checklist.",
+  "4.2": "Build an asset inventory for your lab (hardware, OS, owner, data classification, disposal plan). Write how you would sanitize a drive before selling it (secure erase vs overwrite vs destruction) and why.",
+  "4.3": "Run an authenticated vulnerability scan (e.g. OpenVAS/Greenbone or `lynis audit system`) against your own lab host. Triage the top three findings by CVSS and exposure, fix one, and rescan to verify.",
+  "4.4": "Centralize logs from two lab machines (rsyslog or journald forwarding) and write one alert, e.g. more than 5 failed SSH logins in a minute. Trigger it yourself and confirm it fires.",
+  "4.5": "Change one enterprise capability and test it: add a DNS filtering rule, a firewall rule, or an email/web filter in your lab. Prove it blocks the target and doesn't break normal use.",
+  "4.6": "Set up MFA on a lab login (e.g. a YubiKey or TOTP with PAM) and create a least-privilege service account. Test one success and one denied access, and find both in the logs.",
+  "4.7": "Automate a security task with a script: e.g. a daily systemd timer that checks for updates and failed logins and writes a report. Note the benefits (consistency, speed) and the risks (single point of failure, technical debt).",
+  "4.8": "Run a tabletop exercise on a lab scenario (a compromised SSH key). Walk the IR phases: preparation, detection, analysis, containment, eradication, recovery, lessons learned, and write one action for each.",
+  "4.9": "Investigate an event using data sources: pick a time window and pull auth logs, firewall logs and command history from a lab box. Build a short timeline and say which source proved what.",
+  "5.1": "Write a one-page acceptable use policy and a password/MFA standard for your home lab. Name who owns each system and who approves changes (roles such as owner, custodian, steward).",
+  "5.2": "Build a small risk register for your lab: 5 risks with likelihood, impact, inherent risk, chosen treatment (accept, avoid, mitigate, transfer) and residual risk. Calculate SLE, ARO and ALE for one of them.",
+  "5.3": "Assess one vendor you rely on (e.g. your router maker or a cloud service): read its security/privacy pages and terms. Note SLA, right to audit, breach notification, and what you would put in a questionnaire.",
+  "5.4": "Pick one regulation or framework that applies to work you want (e.g. PCI DSS, HIPAA, NIST CSF). Map three of its requirements to controls in your lab and note what evidence an auditor would ask for.",
+  "5.5": "Do a mini audit of your lab against your own policy from 5.1: collect evidence for each requirement, mark pass/fail, and write findings. Note how an internal audit, external audit and penetration test would differ.",
+  "5.6": "Design a 10-minute security awareness session for a non-technical person (phishing, passwords, reporting). Include one phishing example you annotate and a way to measure whether it worked."
  }
 }

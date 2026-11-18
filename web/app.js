@@ -334,7 +334,7 @@ async function startQuiz(opts) {
 async function endQuiz() {
   try {
     const r = await api("POST", "/api/quiz/end", {});
-    summaryView(r.summary, false);
+    summaryView(r.summary, false, r.readiness);
   } catch (e) { toast(e.message); }
 }
 
@@ -350,7 +350,7 @@ async function nextItem() {
         h("button", { class: "btn", type: "button", text: "End session", onclick: endQuiz })));
     return;
   }
-  if (r.done) { summaryView(r.summary, r.expired); return; }
+  if (r.done) { summaryView(r.summary, r.expired, r.readiness); return; }
   if (r.remaining !== null && r.remaining !== undefined) startClock(r.remaining, () => toast("Time's up. This answer won't count; the session ends after it."));
   const item = r.item;
   const w = widget(item);
@@ -441,7 +441,15 @@ function showResult(box, res) {
   };
 }
 
-function summaryView(s, expired) {
+function readinessLine(rd) {
+  if (!rd) return null;
+  const delta = rd.prev === null || rd.prev === undefined ? "" : ` (${rd.score - rd.prev >= 0 ? "+" : ""}${(rd.score - rd.prev).toFixed(1)})`;
+  const est = rd.days_low ? ` · est. ${rd.days_low}–${rd.days_high} days (${rd.confidence} confidence)` : "";
+  return h("div", { class: "card row" }, h("b", { text: `Readiness ${rd.score}%${delta}` }), h("span", { class: "small muted", text: est }),
+    h("span", { class: "spacer" }), h("button", { class: "btn", type: "button", text: "Study guide", onclick: guideView }));
+}
+
+function summaryView(s, expired, rd) {
   busy = false; stopClock(); keyHandler = null;
   setNav(null);
   refreshInfo();
@@ -456,6 +464,7 @@ function summaryView(s, expired) {
   show(h("h1", { text: expired ? "Time's up" : "Session done" }),
     h("div", { class: "card" }, h("div", { class: "big", text: s.pct === null ? "—" : s.pct + "%" }),
       h("ul", {}, lines.map(l => h("li", { text: l })))),
+    readinessLine(rd),
     h("div", { class: "row" },
       h("button", { class: "btn primary", type: "button", text: "Practice again", onclick: practiceView }),
       h("button", { class: "btn", type: "button", text: "Stats", onclick: statsView })));
@@ -661,6 +670,7 @@ function reportView(rep, items) {
         h("div", {}, h("div", { class: "big", text: rep.pct + "%" }),
           h("div", { class: "small muted", text: `${rep.answered}/${rep.total} answered · ${rep.minutes_used} min` }))),
       h("p", { class: "small muted", text: rep.note })),
+    readinessLine(rep.readiness),
     h("div", { class: "card" }, h("h2", { text: "By domain", style: "margin-top:0" }),
       rep.domains.map(d => h("div", { class: "dom-row" },
         h("div", {}, h("div", { class: "small", text: `${d.domain}. ${d.name} (${d.items})` }),
@@ -671,6 +681,107 @@ function reportView(rep, items) {
     list,
     h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", text: "Done",
       onclick: async () => { try { await api("POST", "/api/exam/close", {}); } catch (_) { /* fine */ } examView(); } })));
+}
+
+// ------------------------------------------------------------------ readiness + study guide
+function readinessCard(r) {
+  const e = r.estimate;
+  const minutes = num("dm", r.settings.daily_minutes, 5, 600);
+  const date = h("input", { type: "date", id: "ed", value: r.settings.exam_date || "" });
+  const save = h("button", { class: "btn", type: "button", text: "Save" });
+  save.addEventListener("click", async () => {
+    try { const nr = await api("POST", "/api/settings", { daily_minutes: +minutes.value, exam_date: date.value || null });
+      card.replaceWith(readinessCard(nr)); } catch (err) { toast(err.message); }
+  });
+  const estText = r.ready ? "Every domain is at the target. Confirm with a human-written timed practice exam."
+    : e.days_low ? `Estimated ${e.days_low}–${e.days_high} days to ready at ${e.daily_minutes} min/day (${e.basis} rate, ${e.confidence} confidence).`
+    : "No time estimate yet.";
+  const card = h("div", { class: "card" },
+    h("div", { class: "row" },
+      h("div", {}, h("div", { class: "big " + (r.ready ? "pass" : ""), text: r.score + "%" }),
+        h("div", { class: "small muted", text: `readiness · target ${r.target}% in every domain` })),
+      h("span", { class: "spacer" }),
+      h("div", {}, h("div", { class: "big", text: r.scaled_estimate }),
+        h("div", { class: "small muted", text: `rough scaled estimate · pass ${r.passing}` }))),
+    r.capped ? h("p", { class: "small", text: "Capped by your weakest domain: one weak domain can sink the real exam." }) : null,
+    r.domains.map(d => h("div", { class: "dom-row" },
+      h("div", {}, h("div", { class: "small", text: `${d.domain}. ${d.name} · ${d.items} items (${d.confidence} confidence)${d.ready ? " · READY" : ""}` }),
+        h("div", { class: "bar " + (d.score >= 85 ? "ok" : d.score < 70 ? "bad" : "") }, h("div", { style: `width:${d.score}%` }))),
+      h("div", { class: "small", text: d.score + "%", style: "text-align:right" }))),
+    h("p", { text: estText }),
+    e.note ? h("p", { class: "small muted", text: e.note }) : null,
+    r.exam_days_left !== undefined ? h("p", {}, h("b", { text: `Exam ${r.settings.exam_date}: ` }),
+      `${r.exam_days_left} day(s) away · ${r.exam_verdict}`) : null,
+    h("p", {}, h("b", { text: "Next: " }), r.next_step),
+    h("details", {}, h("summary", { class: "small", text: "Change daily minutes / exam date" }),
+      h("div", { class: "grid2", style: "margin-top:8px" }, field("Study minutes per day", minutes), field("Exam date", date)),
+      h("div", { class: "row", style: "margin-top:8px" }, save)));
+  return card;
+}
+
+function guideItem(o, idx) {
+  const notesBox = h("div");
+  const renderNotes = n => {
+    if (!n) { notesBox.replaceChildren(); return; }
+    const ok = n.check.accurate;
+    notesBox.replaceChildren(h("div", { class: "card", style: "background:var(--panel2)" },
+      h("div", { class: "small " + (ok === false ? "fail" : "muted"),
+        text: `Notes written by ${n.writer} · ` + (ok ? `${n.check.checker} agrees` : ok === false ? `${n.check.checker} FLAGGED: ${n.check.issues.join("; ")}` : "not checked") }),
+      h("p", { text: n.summary }),
+      h("ul", {}, n.key_points.map(x => h("li", { text: x }))),
+      n.confusions.length ? h("div", {}, h("b", { class: "small", text: "Don't confuse" }), h("ul", {}, n.confusions.map(x => h("li", { text: x })))) : null,
+      n.exam_tip ? h("p", { class: "small" }, h("b", { text: "Exam tip: " }), n.exam_tip) : null));
+  };
+  renderNotes(o.notes);
+  const notesBtn = h("button", { class: "btn", type: "button", text: o.notes ? "Rewrite notes" : "Write checked notes", disabled: !INFO.writer });
+  notesBtn.addEventListener("click", async () => {
+    notesBtn.disabled = true;
+    notesBox.replaceChildren(spinner("Writing notes, then the checker fact-checks them…"));
+    try { renderNotes(await api("POST", "/api/guide/notes", { objective: o.objective })); notesBtn.textContent = "Rewrite notes"; }
+    catch (err) { notesBox.replaceChildren(h("p", { class: "fail", text: err.message })); }
+    notesBtn.disabled = false;
+  });
+  const quizBtn = h("button", { class: "btn primary", type: "button", text: "Quiz this objective", disabled: !INFO.writer,
+    onclick: () => startQuiz({ mode: "adaptive", n: 10, pbq: 2, objective: o.objective, difficulty: "auto", minutes: 0 }) });
+  const status = o.status === "untested" ? "not tested yet" : `${o.status} · recent ${o.recent}%`;
+  return h("details", { class: "card", open: idx < 2 },
+    h("summary", {}, h("b", { text: `${o.objective} ` }), o.text, h("span", { class: "small muted", text: ` · ${status}` })),
+    h("p", { class: "small muted", text: `${o.domain_name} · ${o.answered} answered · ${o.unseen_topics}/${o.total_topics} topics not seen yet` }),
+    o.weak_topics.length ? h("p", {}, h("b", { text: "Weak topics: " }), o.weak_topics.join("; ")) : null,
+    o.read.length ? h("div", {}, h("b", { text: "Read" }), h("ul", {}, o.read.map(x => h("li", { text: x })))) : null,
+    o.lab ? h("div", {}, h("b", { text: "Hands-on" }), h("p", { text: o.lab })) : null,
+    notesBox,
+    o.misses.length ? h("div", {}, h("b", { text: `Your misses (${o.misses.length})` }),
+      o.misses.map(x => h("details", { class: "card", style: "background:var(--panel2)" },
+        h("summary", { class: "small", text: `${x.date} · ${x.status} · ${x.concept || x.topic}` }),
+        h("div", { class: "question", text: x.question, style: "margin-top:8px" }),
+        h("div", { class: "small", text: `You: ${x.your_answer || "none"} · Key: ${x.correct_answer}` }),
+        h("div", { class: "expl", text: x.explanation.join("\n") })))) : null,
+    h("div", { class: "row", style: "margin-top:10px" }, quizBtn, notesBtn));
+}
+
+async function guideView() {
+  setNav("guide");
+  show(spinner("Building your study guide from your results…"));
+  let r, g;
+  try { [r, g] = await Promise.all([api("GET", "/api/readiness"), api("GET", "/api/guide")]); }
+  catch (e) { toast(e.message); return; }
+  const rest = h("div");
+  const top = 8;
+  const renderRest = all => rest.replaceChildren(...g.objectives.slice(top, all ? undefined : top).map((o, i) => guideItem(o, i + top)));
+  show(h("h1", { text: "Readiness and study guide" }),
+    readinessCard(r),
+    !r.baseline_taken ? h("div", { class: "card result skipped" }, h("b", { text: "Start with a baseline. " }),
+      "Take one full exam simulation first; it gives the readiness score and this guide real data across every objective.",
+      h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn", type: "button", text: "Exam sim", onclick: examView }))) : null,
+    h("h2", { text: `What to study (${g.objectives.length} objectives, ${g.mastered.length} mastered and hidden)` }),
+    h("p", { class: "small muted", text: "Ranked by exam weight × how weak you are. Rebuilt from your history every time you open it." }),
+    g.objectives.slice(0, top).map((o, i) => guideItem(o, i)),
+    rest,
+    g.objectives.length > top ? h("button", { class: "btn", type: "button", text: `Show the other ${g.objectives.length - top}`,
+      onclick: e => { renderRest(true); e.target.remove(); } }) : null,
+    g.mastered.length ? h("details", { class: "card" }, h("summary", { text: `Mastered (${g.mastered.length})` }),
+      h("ul", {}, g.mastered.map(m => h("li", { text: `${m.objective} ${m.text} · ${m.recent}%` })))) : null);
 }
 
 // ------------------------------------------------------------------ stats
@@ -725,13 +836,13 @@ async function boot() {
   const due = $("#due"); due.textContent = INFO.due; due.hidden = !INFO.due;
   document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => {
     if (busy) return;
-    ({ practice: practiceView, review: reviewView, exam: examView, stats: statsView })[b.dataset.view]();
+    ({ practice: practiceView, review: reviewView, exam: examView, guide: guideView, stats: statsView })[b.dataset.view]();
   }));
   document.addEventListener("keydown", e => { if (keyHandler) keyHandler(e); });
   if (INFO.exam_active) { examView(); return; }
   if (INFO.quiz_active) {
     // a page reload mid-session: close it cleanly (answers so far are already saved)
-    try { const r = await api("POST", "/api/quiz/end", {}); summaryView(r.summary, false); return; } catch (_) { /* fall through */ }
+    try { const r = await api("POST", "/api/quiz/end", {}); summaryView(r.summary, false, r.readiness); return; } catch (_) { /* fall through */ }
   }
   practiceView();
 }

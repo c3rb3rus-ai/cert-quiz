@@ -122,7 +122,7 @@ class App:
             if q is None:
                 summ = s.summary()
                 self.quiz = None
-                return {"done": True, "summary": summ, "expired": s.expired()}
+                return {"done": True, "summary": summ, "expired": s.expired(), "readiness": _snap()}
             v = core.public_view(q)
             v["type_name"] = core.TYPE_NAMES[v["type"]]
             if q.get("review_step"):
@@ -172,7 +172,7 @@ class App:
             self.quiz.flush()
             summ = self.quiz.summary()
             self.quiz = None
-            return {"summary": summ}
+            return {"summary": summ, "readiness": _snap()}
 
     # ---------------- exam simulation
     def exam_prepare(self, b):
@@ -254,7 +254,41 @@ class App:
 
     def exam_submit(self, _):
         with self.lock:
-            return self._e().submit()
+            e = self._e()
+            fresh = e.report is None
+            rep = dict(e.submit())
+            if fresh:
+                rep["readiness"] = _snap()
+            return rep
+
+    # ---------------- readiness and study guide
+    def readiness(self, _):
+        return core.readiness_report()
+
+    def guide(self, _):
+        return core.study_guide()
+
+    def guide_notes(self, b):
+        self._need_model()
+        o = str(b.get("objective", ""))
+        if o not in core.OBJECTIVES:
+            raise ApiError("unknown objective")
+        try:
+            return core.write_notes(self.gen, self.ver, o, self.think)
+        except core.ProviderError as e:
+            raise ApiError(f"Model error: {e}", 502)
+
+    def settings(self, b):
+        try:
+            kw = {}
+            if "daily_minutes" in b:
+                kw["daily_minutes"] = b["daily_minutes"]
+            if "exam_date" in b:
+                kw["exam_date"] = b["exam_date"]
+            core.save_settings(**kw)
+        except (ValueError, TypeError) as e:
+            raise ApiError(str(e))
+        return core.readiness_report()
 
     def exam_close(self, _):
         with self.lock:
@@ -262,6 +296,17 @@ class App:
                 raise ApiError("Submit the exam first.", 409)
             self.exam = None
             return {"ok": True}
+
+
+def _snap():
+    """Record readiness after a session; return the score and how it moved."""
+    try:
+        prev, r = core.snapshot_readiness()
+    except OSError:
+        return None
+    e = r["estimate"]
+    return {"score": r["score"], "prev": prev, "days_low": e.get("days_low"),
+            "days_high": e.get("days_high"), "confidence": e.get("confidence")}
 
 
 def _int(b, key, default, lo, hi) -> int:
@@ -293,6 +338,8 @@ ROUTES = {
     ("POST", "/api/exam/start"): "exam_start", ("GET", "/api/exam/state"): "exam_state",
     ("POST", "/api/exam/answer"): "exam_answer", ("POST", "/api/exam/flag"): "exam_flag",
     ("POST", "/api/exam/submit"): "exam_submit", ("POST", "/api/exam/close"): "exam_close",
+    ("GET", "/api/readiness"): "readiness", ("GET", "/api/guide"): "guide",
+    ("POST", "/api/guide/notes"): "guide_notes", ("POST", "/api/settings"): "settings",
 }
 
 

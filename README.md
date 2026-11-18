@@ -22,6 +22,8 @@ It ships with a CompTIA Security+ SY0-701 pack. Other exams are just another JSO
   | 5 | Could explain it to someone | 100% | skips a step |
 
 - **Spaced review.** Misses and low ratings come back after 1, 3 and 7 days and retire after the 7-day step.
+- **Readiness score.** One number that moves after every quiz, review and exam: exam-weighted mastery per domain, with untested objectives counted as weak and the score held down by your weakest domain. "Ready" means 85%+ in every domain with 20+ graded items each, after a baseline exam. It also gives a time-to-ready range from your daily study minutes and your measured improvement rate (an assumed rate, labelled low confidence, until about a week of sessions exists) and checks it against your exam date.
+- **Adaptive study guide.** Only what you haven't mastered, ranked by exam weight x weakness: weak topics, your misses (wrong or rated 1-3) with explanations the checker agreed with, where to read each objective, a hands-on lab task, and optional short notes written by one model and fact-checked by the other. Rebuilt from your history every time; mastered objectives drop off.
 - **Timer.** `--timer 20` puts a countdown on any session and compares your pace with the real exam's.
 - **Exam simulation.** Prepare a full exam in advance (`--prepare-exam`, resumable, regenerates items the checker disputes), then take it like the real thing: PBQs first, flag for review, jump between questions, one timer, no feedback until you submit, then a domain breakdown, a rough scaled-score estimate and a walkthrough of what you missed.
 - **No answer-position bias.** Options are shuffled locally, because models put the right answer in the same slot far too often.
@@ -73,9 +75,15 @@ read -rs JSAI_X3_API_KEY && export JSAI_X3_API_KEY
 | `cert-quiz --review 20` | Missed and low-understanding items due today (`--all` to review early) |
 | `cert-quiz --prepare-exam` | Build a full exam bank (pack default, e.g. 90 items with 5 PBQs; `-n`/`--pbq` to change). Takes a while; Ctrl+C and rerun to resume |
 | `cert-quiz --exam-sim` | Take the next prepared exam (`--timer 0` for untimed, `--exam FILE` to choose, `--list-exams`) |
+| `cert-quiz --readiness` | Readiness score, per-domain bars, time-to-ready range, exam-date verdict |
+| `cert-quiz --guide` | Study guide (top objectives); `--guide-out guide.md` writes the full guide as Markdown |
+| `cert-quiz --notes 3` | Write checked notes for the top 3 guide objectives (uses both models) |
+| `cert-quiz --daily-minutes 60 --exam-date 2026-12-08` | Save the estimate's inputs (`--exam-date none` clears) |
 | `cert-quiz --stats` | Mastery per objective, next difficulty, weakest topics, review queue, coverage |
 | `cert-quiz --list-packs` / `--pack NAME` | List or choose exam packs |
 | `cert-quiz --fast` | Turn off model "thinking" (faster, less careful) |
+
+After each answer, `ask>` takes a follow-up question for the tutor; Enter (or "ok", "makes sense", "next") moves on.
 
 During a quiz: type the letter(s) (`B`, or `C,A,D,B` for PBQs), `s` skips, `q` quits, then rate 1–5 after a correct answer. In an exam simulation, commands are words so they never clash with answers: `next`, `back`, `go 12`, `flag`, `clear`, `list`, `submit`; use `-` to leave part of a PBQ blank (`B,-,A`).
 
@@ -83,7 +91,7 @@ During a quiz: type the letter(s) (`B`, or `C,A,D,B` for PBQs), `s` skips, `q` q
 
 `--web` binds to `127.0.0.1` only. The model URLs and API keys stay in the server process. Each run prints a link with a random token in the URL fragment; every API call must carry it, the Host header is checked (blocks DNS rebinding), and a strict Content-Security-Policy allows only the app's own script and stylesheet. Model output is rendered as text, never as HTML. Don't use `--host 0.0.0.0` on a network you don't control: it's plain HTTP.
 
-History is stored per pack in `~/.local/share/cert-quiz/<pack>/history.jsonl` (mode 600); prepared exams in `.../<pack>/exams/`.
+History is stored per pack in `~/.local/share/cert-quiz/<pack>/history.jsonl` (mode 600); prepared exams in `.../<pack>/exams/`; settings, readiness snapshots and notes alongside (all mode 600).
 
 ## Exam packs
 
@@ -98,14 +106,17 @@ A pack is a JSON file in `packs/`:
   "domains": {"1": {"name": "General Security Concepts", "weight": 12}},
   "objectives": {"1.1": "Compare and contrast various types of security controls."},
   "topics": {"1.1": ["technical controls", "preventive controls"]},
-  "exam": {"minutes": 90, "questions": 90, "pbq": 5, "scale": [100, 900], "passing": 750}
+  "exam": {"minutes": 90, "questions": 90, "pbq": 5, "scale": [100, 900], "passing": 750},
+  "resources": [{"name": "Your course", "pointer": "section {objective}"}],
+  "labs": {"1.1": "A short hands-on task for this objective."}
 }
 ```
 
-Objective ids are `<domain>.<n>`. Weights are the exam's domain percentages. Topics are optional; without them the objective text is used. `exam` is optional (the values above are the defaults) and drives the exam simulation and pace comparisons.
+Objective ids are `<domain>.<n>`. Weights are the exam's domain percentages. Topics are optional; without them the objective text is used. `exam` is optional (the values above are the defaults) and drives the exam simulation and pace comparisons. `resources` and `labs` feed the study guide; they are optional and the guide works without them.
 
 ## Limits
 
+- The readiness score and time estimate are heuristics built on model-written questions, not a prediction of your real score. The study guide's notes are model-written and checked by a second model, which catches some errors, not all.
 - Questions are model-written: useful for recall and weak-spot finding, **not** calibrated to the real exam. PBQs here are structured text tasks; the real exam's simulations (terminals, network diagrams) are richer. The scaled score is a linear estimate, not CompTIA's formula. Use a human-written timed practice exam before booking.
 - The cross-check catches some bad questions, not all. When a keyed answer contradicts official material, trust the official material.
 - API keys go over plain HTTP if your endpoint is plain HTTP. Put TLS in front of the server if the network isn't yours.
