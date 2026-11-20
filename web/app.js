@@ -1,4 +1,5 @@
-// cert-quiz browser front end. No external code. All model text goes through textContent.
+// cert-quiz browser front end. No external code (xterm.js is vendored and served locally).
+// All model text goes through textContent.
 "use strict";
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -29,7 +30,8 @@ function h(tag, attrs, ...kids) {
 }
 
 function store(k, v) {
-  try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); }
+  // localStorage: the token survives tab closes on this device (it is also in your bookmark)
+  try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }
   catch (_) { return null; }
 }
 
@@ -749,7 +751,10 @@ function guideItem(o, idx) {
     h("p", { class: "small muted", text: `${o.domain_name} · ${o.answered} answered · ${o.unseen_topics}/${o.total_topics} topics not seen yet` }),
     o.weak_topics.length ? h("p", {}, h("b", { text: "Weak topics: " }), o.weak_topics.join("; ")) : null,
     o.read.length ? h("div", {}, h("b", { text: "Read" }), h("ul", {}, o.read.map(x => h("li", { text: x })))) : null,
-    o.lab ? h("div", {}, h("b", { text: "Hands-on" }), h("p", { text: o.lab })) : null,
+    o.terminal_labs && o.terminal_labs.length ? h("div", {}, h("b", { text: "Terminal labs (auto-checked)" }),
+      h("div", { class: "row" }, o.terminal_labs.map(l => h("button", { class: "btn" + (l.done ? "" : " primary"), type: "button",
+        text: `${l.done ? "✓ " : ""}${l.title}`, onclick: () => startLab(l.id) })))) : null,
+    o.lab ? h("div", {}, h("b", { text: "Hands-on (your own machines)" }), h("p", { text: o.lab })) : null,
     notesBox,
     o.misses.length ? h("div", {}, h("b", { text: `Your misses (${o.misses.length})` }),
       o.misses.map(x => h("details", { class: "card", style: "background:var(--panel2)" },
@@ -782,6 +787,132 @@ async function guideView() {
       onclick: e => { renderRest(true); e.target.remove(); } }) : null,
     g.mastered.length ? h("details", { class: "card" }, h("summary", { text: `Mastered (${g.mastered.length})` }),
       h("ul", {}, g.mastered.map(m => h("li", { text: `${m.objective} ${m.text} · ${m.recent}%` })))) : null);
+}
+
+// ------------------------------------------------------------------ terminal labs
+let labPoll = null;   // {stop: bool} for the running output loop
+let labTerm = null;
+
+function stopLabUi() {
+  if (labPoll) labPoll.stop = true;
+  labPoll = null;
+  if (labTerm) { try { labTerm.dispose(); } catch (_) { /* gone */ } labTerm = null; }
+  window.removeEventListener("resize", fitLab);
+}
+function fitLab() {
+  if (!labTerm || !labTerm._fit) return;
+  try {
+    labTerm._fit.fit();
+    api("POST", "/api/lab/resize", { cols: labTerm.cols, rows: labTerm.rows }).catch(() => {});
+  } catch (_) { /* hidden */ }
+}
+
+async function labsView() {
+  stopLabUi();
+  setNav("labs");
+  show(spinner("Loading labs…"));
+  let d;
+  try { d = await api("GET", "/api/labs"); } catch (e) { toast(e.message); return; }
+  if (d.active) { labView(d.active); return; }
+  const sb = d.sandbox;
+  const byObj = {};
+  d.labs.forEach(l => { (byObj[l.objective] = byObj[l.objective] || []).push(l); });
+  show(h("h1", { text: "Hands-on labs" }),
+    h("p", { class: "muted", text: "A real Linux shell in a throwaway container with no network. Do the tasks, press Check, and the lab grades itself. Finished labs count toward readiness (full credit without hints)." }),
+    !sb.runtime ? h("div", { class: "card result wrong" }, h("b", { text: "No container runtime. " }), "On the machine running cert-quiz: sudo apt install podman, then cert-quiz --lab-build") :
+      !sb.image ? h("div", { class: "card result skipped" }, h("b", { text: "Lab image not built. " }), `Run once on the server machine: cert-quiz --lab-build (uses ${sb.runtime}).`) : null,
+    !d.labs.length ? h("p", { class: "muted", text: "This pack has no terminal labs yet." }) : null,
+    Object.keys(byObj).map(o => h("div", { class: "card" },
+      h("b", { text: `${o} ` }), h("span", { class: "muted", text: (INFO.objectives.find(x => x.objective === o) || {}).text || "" }),
+      byObj[o].map(l => h("div", { class: "row labrow" },
+        h("button", { class: "btn" + (l.done ? "" : " primary"), type: "button", text: "Start", disabled: !sb.image, onclick: () => startLab(l.id) }),
+        h("span", { text: l.title }),
+        h("span", { class: "small muted", text: ` ~${l.minutes || "?"} min · ${l.tasks} tasks · ` + (l.done ? `done ×${l.done} (last ${l.last})` : "not done") }))))));
+}
+
+async function startLab(id) {
+  stopLabUi();
+  setNav("labs");
+  show(spinner("Starting a fresh lab container…"));
+  try { labView(await api("POST", "/api/lab/start", { id })); }
+  catch (e) { show(h("div", { class: "card result wrong" }, h("h3", { text: "Lab didn't start" }), e.message,
+    h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn", type: "button", text: "Back to labs", onclick: labsView })))); }
+}
+
+function labView(lab) {
+  keyHandler = null;
+  const passed = new Set(lab.passed);
+  const notes = {};
+  const list = h("ol", { class: "tasks" });
+  const renderTasks = () => list.replaceChildren(...lab.tasks.map((t, i) => {
+    const hintBox = h("div", { class: "small hint", text: notes[i] || "" });
+    return h("li", { class: passed.has(i) ? "task done" : "task" },
+      h("span", { class: "mark", text: passed.has(i) ? "✓" : "○" }), " ", t.prompt,
+      t.has_hint && !passed.has(i) ? h("button", { class: "btn tiny", type: "button", text: "hint", onclick: async () => {
+        try { notes[i] = "Hint: " + (await api("POST", "/api/lab/hint", { task: i })).hint; renderTasks(); } catch (e) { toast(e.message); }
+      } }) : null, hintBox);
+  }));
+  renderTasks();
+  const status = h("div", { class: "small muted" });
+  const termBox = h("div", { class: "term" });
+  const check = h("button", { class: "btn primary", type: "button", text: "Check my work" });
+  check.addEventListener("click", async () => {
+    check.disabled = true; status.textContent = "Checking…";
+    try {
+      const r = await api("POST", "/api/lab/check", {});
+      r.results.forEach((x, i) => { if (x.ok) { passed.add(i); notes[i] = x.explain ? "Why: " + x.explain : ""; } });
+      renderTasks();
+      if (r.done) status.replaceChildren(h("p", { class: "pass", text: "Lab complete and recorded. Keep exploring, or end the lab." }), readinessLine(r.readiness));
+      else status.textContent = `${passed.size}/${lab.tasks.length} done. Keep going.`;
+    } catch (e) { status.textContent = e.message; }
+    check.disabled = false;
+  });
+  const restart = h("button", { class: "btn", type: "button", text: "Restart shell", onclick: async () => {
+    try { await api("POST", "/api/lab/restart", {}); startOutput(); } catch (e) { toast(e.message); } } });
+  const end = h("button", { class: "btn", type: "button", text: "End lab (delete container)", onclick: async () => {
+    stopLabUi(); try { await api("POST", "/api/lab/stop", {}); } catch (_) { /* already gone */ } labsView(); } });
+  show(h("h1", { text: lab.title }),
+    h("p", { class: "small muted", text: `Objective ${lab.objective} · ~${lab.minutes || "?"} min · no network in the box · sudo works · it is deleted when you end the lab (or after 30 idle minutes)` }),
+    lab.intro ? h("p", { text: lab.intro }) : null,
+    h("div", { class: "card" }, list, h("div", { class: "row" }, check, restart, end), status),
+    termBox);
+
+  if (typeof Terminal === "undefined") { termBox.textContent = "Terminal failed to load (vendor/xterm.js)."; return; }
+  const term = new Terminal({ cursorBlink: true, fontSize: 14, scrollback: 5000, convertEol: false,
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    theme: { background: "#0d1014", foreground: "#e6e6e6", cursor: "#ff8a00" } });
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term._fit = fit;
+  term.open(termBox);
+  labTerm = term;
+  let sendChain = Promise.resolve();
+  term.onData(d => { sendChain = sendChain.then(() => api("POST", "/api/lab/in", { data: d })).catch(e => status.textContent = e.message); });
+  window.addEventListener("resize", fitLab);
+  setTimeout(() => { fitLab(); term.focus(); }, 50);
+
+  function startOutput() {
+    if (labPoll) labPoll.stop = true;
+    const me = { stop: false };
+    labPoll = me;
+    (async () => {
+      let since = 0, fails = 0;
+      while (!me.stop) {
+        try {
+          const r = await api("POST", "/api/lab/out", { since });
+          if (me.stop) break;
+          if (r.next < since) term.reset();
+          if (r.data) term.write(r.data);
+          since = r.next; fails = 0;
+          if (!r.alive) { status.textContent = "The shell exited. Press Restart shell (your files are kept)."; break; }
+        } catch (e) {
+          if (++fails > 3) { status.textContent = e.message; break; }
+          await new Promise(res => setTimeout(res, 1000));
+        }
+      }
+    })();
+  }
+  startOutput();
 }
 
 // ------------------------------------------------------------------ stats
@@ -832,14 +963,31 @@ async function boot() {
   try { INFO = await api("GET", "/api/info"); }
   catch (e) { show(h("div", { class: "card result wrong" }, h("h3", { text: "Can't start" }), e.message)); return; }
   $("#brand").textContent = `cert-quiz · ${INFO.pack}`;
+  const sel = $("#packsel");
+  if (INFO.packs.length > 1) {
+    sel.replaceChildren(...INFO.packs.map(p => h("option", { value: p.id, text: p.name })));
+    sel.value = INFO.pack_id; sel.hidden = false;
+    sel.addEventListener("change", async () => {
+      if (busy) { sel.value = INFO.pack_id; toast("Finish the current session first."); return; }
+      stopLabUi();
+      try { INFO = await api("POST", "/api/pack", { pack: sel.value }); }
+      catch (e) { sel.value = INFO.pack_id; toast(e.message); return; }
+      $("#brand").textContent = `cert-quiz · ${INFO.pack}`;
+      const d = $("#due"); d.textContent = INFO.due; d.hidden = !INFO.due;
+      toast(`Switched to ${INFO.pack}. History and readiness are per pack.`);
+      guideView();
+    });
+  }
   $("#foot").textContent = `cert-quiz ${INFO.version} · runs on your machine; nothing leaves your network.`;
   const due = $("#due"); due.textContent = INFO.due; due.hidden = !INFO.due;
   document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => {
     if (busy) return;
-    ({ practice: practiceView, review: reviewView, exam: examView, guide: guideView, stats: statsView })[b.dataset.view]();
+    if (b.dataset.view !== "labs") stopLabUi();
+    ({ practice: practiceView, review: reviewView, exam: examView, guide: guideView, labs: labsView, stats: statsView })[b.dataset.view]();
   }));
   document.addEventListener("keydown", e => { if (keyHandler) keyHandler(e); });
   if (INFO.exam_active) { examView(); return; }
+  if (INFO.lab_active) { labView(INFO.lab_active); setNav("labs"); return; }
   if (INFO.quiz_active) {
     // a page reload mid-session: close it cleanly (answers so far are already saved)
     try { const r = await api("POST", "/api/quiz/end", {}); summaryView(r.summary, false, r.readiness); return; } catch (_) { /* fall through */ }

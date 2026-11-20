@@ -20,7 +20,7 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 DEFAULT_PACK = "sy0-701"
 ROOT = Path(__file__).resolve().parent
 PACKS_DIR = ROOT / "packs"
@@ -59,6 +59,9 @@ def load_pack(name: str) -> None:
         if dom_of(o) not in DOMAINS:
             raise PackError(f"Pack error: objective {o} has no domain {dom_of(o)}")
         TOPICS.setdefault(o, [OBJECTIVES[o]])
+    for lab in p.get("terminal_labs", []):
+        if lab.get("objective") not in OBJECTIVES or not lab.get("tasks"):
+            raise PackError(f"Pack error: terminal lab {lab.get('id')} has a bad objective or no tasks")
     p["exam"] = {**EXAM_DEFAULTS, **p.get("exam", {})}
     PACK = p
     HISTORY = data_dir() / "history.jsonl"
@@ -705,7 +708,7 @@ def review_queue(hist: list[dict], now: dt.datetime | None = None) -> list[tuple
     Rating 4: next step. Rating 5: skip a step. Retired after the 7-day step."""
     items = {}
     for r in hist:
-        if r.get("result") not in ("correct", "wrong"):
+        if r.get("result") not in ("correct", "wrong") or "question" not in r:
             continue
         q = r["question"]
         k = item_key(q)
@@ -1338,7 +1341,7 @@ def misses_by_objective(hist: list[dict]) -> dict:
     cutoff = dt.datetime.now() - dt.timedelta(days=GUIDE_LOOKBACK_DAYS)
     latest = {}
     for r in hist:
-        if r.get("result") not in ("correct", "wrong") or parse_ts(r) < cutoff:
+        if r.get("result") not in ("correct", "wrong") or "question" not in r or parse_ts(r) < cutoff:
             continue
         latest[item_key(r["question"])] = r
     out = defaultdict(list)
@@ -1373,6 +1376,7 @@ def study_guide(hist: list[dict] | None = None) -> dict:
     for r in graded(hist):
         raw[r["objective"]] += 1
     items, mastered = [], []
+    labs_done = lab_list(hist)
     for o, text in OBJECTIVES.items():
         rs, rn = m.get(o, (0.5, 0.0))
         tested = rn >= 0.5
@@ -1391,7 +1395,8 @@ def study_guide(hist: list[dict] | None = None) -> dict:
             "weak_topics": weak_topics[:6], "unseen_topics": len(unseen), "total_topics": len(topics),
             "misses": misses.get(o, [])[:8],
             "read": [f"{x['name']}: {x['pointer'].format(objective=o)}" for x in PACK.get("resources", [])],
-            "lab": PACK.get("labs", {}).get(o), "notes": notes.get(o)})
+            "lab": PACK.get("labs", {}).get(o), "notes": notes.get(o),
+            "terminal_labs": [x for x in labs_done if x["objective"] == o]})
     items.sort(key=lambda x: -x["priority"])
     return {"pack": PACK["name"], "generated": now_iso(), "objectives": items, "mastered": mastered}
 
@@ -1486,3 +1491,64 @@ def guide_markdown(g: dict, r: dict | None = None) -> str:
     if g["mastered"]:
         L += ["## Mastered (skipped)", ""] + [f"- {m['objective']} {m['text']} ({m['recent']}%)" for m in g["mastered"]]
     return "\n".join(L) + "\n"
+
+
+# --------------------------------------------------------------------------
+# Terminal labs (hands-on, auto-checked; the sandbox lives in cq_lab.py)
+# --------------------------------------------------------------------------
+def terminal_labs() -> list[dict]:
+    return PACK.get("terminal_labs", [])
+
+
+def find_lab(lab_id: str) -> dict:
+    for lab in terminal_labs():
+        if lab["id"] == lab_id:
+            return lab
+    raise PackError(f"No terminal lab '{lab_id}' in {PACK['name']}. Try --labs.")
+
+
+def lab_list(hist: list[dict] | None = None) -> list[dict]:
+    hist = load_history() if hist is None else hist
+    done = defaultdict(list)
+    for r in hist:
+        if r.get("mode") == "lab" and r.get("result") == "correct":
+            done[r.get("lab")].append(r["ts"][:10])
+    return [{"id": x["id"], "title": x["title"], "objective": x["objective"], "minutes": x.get("minutes"),
+             "tasks": len(x["tasks"]), "done": len(done[x["id"]]), "last": max(done[x["id"]], default=None)}
+            for x in terminal_labs()]
+
+
+def record_lab(lab: dict, hints: int, secs: float) -> dict:
+    """A finished lab counts as one graded item: full credit without hints, 0.75 with."""
+    rec = {"ts": now_iso(), "mode": "lab", "lab": lab["id"], "objective": lab["objective"],
+           "result": "correct", "rating": 4 if hints == 0 else 3, "hints": hints, "secs": round(secs)}
+    append_history(rec)
+    return rec
+
+
+# --------------------------------------------------------------------------
+# History merge (e.g. bring a laptop's history to the desktop)
+# --------------------------------------------------------------------------
+def import_history(src: Path) -> dict:
+    """Merge another machine's history.jsonl into this pack's history. Exact duplicates are
+    dropped, order is by timestamp, and the old file is kept as a .bak copy."""
+    incoming = []
+    for line in Path(src).expanduser().read_text().splitlines():
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(r, dict) and r.get("ts") and r.get("objective") in OBJECTIVES:
+            incoming.append(r)
+    mine = load_history()
+    seen = {json.dumps(r, sort_keys=True) for r in mine}
+    new = [r for r in incoming if json.dumps(r, sort_keys=True) not in seen]
+    if not new:
+        return {"read": len(incoming), "added": 0, "backup": None}
+    backup = None
+    if HISTORY.exists():
+        backup = HISTORY.with_name(f"history.jsonl.bak-{dt.datetime.now():%Y%m%d-%H%M%S}")
+        _write_private(backup, HISTORY.read_text())
+    merged = sorted(mine + new, key=lambda r: parse_ts(r))
+    _write_private(HISTORY, "".join(json.dumps(r) + "\n" for r in merged))
+    return {"read": len(incoming), "added": len(new), "backup": str(backup) if backup else None}

@@ -5,17 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>cert-quiz</title>
+<link rel="stylesheet" href="/vendor/xterm.css">
 <link rel="stylesheet" href="/style.css">
+<script src="/vendor/xterm.js" defer></script>
+<script src="/vendor/addon-fit.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="dot"></span><span id="brand">cert-quiz</span></div>
+  <div class="brand"><span class="dot"></span><span id="brand">cert-quiz</span>
+    <select id="packsel" aria-label="Exam pack" hidden></select></div>
   <nav id="nav" aria-label="Sections">
     <button data-view="practice">Practice</button>
     <button data-view="review">Review <span id="due" class="badge" hidden></span></button>
     <button data-view="exam">Exam sim</button>
     <button data-view="guide">Study guide</button>
+    <button data-view="labs">Labs</button>
     <button data-view="stats">Stats</button>
   </nav>
   <div id="clock" class="clock" hidden></div>

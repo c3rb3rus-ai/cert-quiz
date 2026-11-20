@@ -1,0 +1,6 @@
+# cert-quiz lab shell: save every command right away so lab checks can see what you ran.
+umask 022
+export HISTFILE=/home/student/.bash_history HISTSIZE=5000 HISTFILESIZE=5000
+export PROMPT_COMMAND='history -a'
+export PS1='\[\e[38;5;208m\]student@lab\[\e[0m\]:\[\e[38;5;75m\]\w\[\e[0m\]\$ '
+export LESS=-R

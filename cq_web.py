@@ -1,34 +1,45 @@
 """
 cq_web.py - browser front end for cert-quiz. Same engine, same history as the terminal.
 
-Security model (single user, local machine):
+Security model (single user):
 - Binds 127.0.0.1 by default. Model URLs and API keys never reach the browser.
-- A random per-run token is put in the URL fragment (#t=...), which browsers never send
-  to servers or in Referer headers. Every API call must carry it in X-Token.
-- Host header must match the bound address (blocks DNS-rebinding attacks).
-- Strict CSP: only this server's own script and stylesheet, no inline code, no framing.
+  Other devices reach it through an SSH tunnel (LAN) or Cloudflare Tunnel + Access
+  (anywhere, --public-host); the server itself is never exposed directly.
+- A random token is put in the URL fragment (#t=...), which browsers never send to
+  servers or in Referer headers. Every API call must carry it in X-Token. The token is
+  kept in a 600 file so a bookmarked link keeps working; --new-token rotates it.
+- Host header must match the bound address or a --public-host (blocks DNS rebinding).
+- Strict CSP: only this server's own scripts, no inline script, no framing. Inline
+  styles are allowed because the lab terminal (xterm.js) needs them.
 - The page builds the DOM with textContent only, so model output can't inject HTML.
+- Terminal labs run in a throwaway container with no network (see cq_lab.py).
 Standard library only.
 """
 from __future__ import annotations
 
 import hmac
 import json
+import os
 import secrets
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import cq_core as core
+import cq_lab
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-          "/style.css": ("style.css", "text/css; charset=utf-8")}
+          "/style.css": ("style.css", "text/css; charset=utf-8"),
+          "/vendor/xterm.js": ("vendor/xterm.js", "text/javascript; charset=utf-8"),
+          "/vendor/addon-fit.js": ("vendor/addon-fit.js", "text/javascript; charset=utf-8"),
+          "/vendor/xterm.css": ("vendor/xterm.css", "text/css; charset=utf-8")}
 MAX_BODY = 64 * 1024
 HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
                                "img-src 'self' data:; connect-src 'self'; base-uri 'none'; "
                                "form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
@@ -55,6 +66,24 @@ class App:
         self.quiz: core.QuizSession | None = None
         self.exam: core.ExamSession | None = None
         self.prep: dict = {"running": False, "log": [], "done": None, "error": None}
+        self.lab: cq_lab.LabSession | None = None
+        threading.Thread(target=self._reaper, daemon=True).start()
+
+    def _reaper(self):
+        """Stop an idle lab container so nothing is left running for hours."""
+        while True:
+            time.sleep(60)
+            with self.lock:
+                if self.lab and self.lab.idle():
+                    self.lab.stop()
+                    self.lab = None
+
+    def shutdown(self):
+        if self.quiz:
+            self.quiz.flush()
+        if self.lab:
+            self.lab.stop()
+            self.lab = None
 
     # ---------------- info / stats
     def info(self, _):
@@ -67,8 +96,106 @@ class App:
                 "writer": self.gen.name if self.gen else None,
                 "checker": self.ver.name if self.ver else None, "model_error": self.gen_error,
                 "due": due, "exams": core.list_exams(), "ratings": core.RATING_LABELS,
-                "type_names": core.TYPE_NAMES,
+                "type_names": core.TYPE_NAMES, "pack_id": core.PACK["id"],
+                "packs": [{"id": p["id"], "name": p["name"]} for p in core.list_packs()],
+                "lab_count": len(core.terminal_labs()), "lab_active": self._lab_view(),
                 "quiz_active": bool(self.quiz), "exam_active": bool(self.exam and not self.exam.report)}
+
+    def switch_pack(self, b):
+        with self.lock:
+            pid = str(b.get("pack", ""))
+            if pid not in {p["id"] for p in core.list_packs()}:
+                raise ApiError("unknown pack")
+            if (self.exam and not self.exam.report) or self.prep["running"]:
+                raise ApiError("Finish or submit the exam (and any exam build) first.", 409)
+            if self.quiz:
+                self.quiz.flush()
+                self.quiz = None
+            if self.lab:
+                self.lab.stop()
+                self.lab = None
+            self.exam = None
+            try:
+                core.load_pack(pid)
+            except core.PackError as e:
+                raise ApiError(str(e))
+            return self.info(None)
+
+    # ---------------- terminal labs
+    def _lab_view(self):
+        return self.lab.public() if self.lab else None
+
+    def labs(self, _):
+        return {"labs": core.lab_list(), "sandbox": cq_lab.status(), "active": self._lab_view()}
+
+    def _l(self):
+        if not self.lab:
+            raise ApiError("No lab running.", 409)
+        return self.lab
+
+    def lab_start(self, b):
+        with self.lock:
+            try:
+                lab = core.find_lab(str(b.get("id", "")))
+            except core.PackError as e:
+                raise ApiError(str(e), 404)
+            if self.lab:
+                if self.lab.lab["id"] == lab["id"] and self.lab.alive:
+                    return self._lab_view()
+                self.lab.stop()
+                self.lab = None
+            try:
+                self.lab = cq_lab.LabSession(lab)
+            except (cq_lab.LabError, OSError) as e:
+                raise ApiError(str(e), 503)
+            return self._lab_view()
+
+    def lab_out(self, b):
+        lab = self._l()
+        return lab.read(_int(b, "since", 0, 0, 1 << 62), wait=15.0)
+
+    def lab_in(self, b):
+        data = b.get("data")
+        if not isinstance(data, str) or len(data) > 8192:
+            raise ApiError("bad input")
+        try:
+            self._l().write(data)
+        except (cq_lab.LabError, OSError) as e:
+            raise ApiError(str(e), 409)
+        return {"ok": True}
+
+    def lab_resize(self, b):
+        self._l().resize(_int(b, "cols", 80, 20, 400), _int(b, "rows", 24, 5, 200))
+        return {"ok": True}
+
+    def lab_restart(self, _):
+        with self.lock:
+            self._l().restart_shell()
+            return {"ok": True}
+
+    def lab_hint(self, b):
+        lab = self._l()
+        i = _int(b, "task", -1, 0, len(lab.lab["tasks"]) - 1)
+        return {"hint": lab.hint(i)}
+
+    def lab_check(self, _):
+        with self.lock:
+            lab = self._l()
+            res = lab.check()
+            done = len(lab.passed) == len(lab.lab["tasks"])
+            out = {"results": res, "passed": sorted(lab.passed), "done": done}
+            if done and not lab.recorded:
+                core.record_lab(lab.lab, len(lab.hints_used), time.time() - lab.started)
+                lab.recorded = True
+                out["readiness"] = _snap()
+            return out
+
+    def lab_stop(self, _):
+        with self.lock:
+            if self.lab:
+                self.lab.stop()
+                self.lab = None
+            return {"ok": True}
 
     def stats(self, _):
         return core.stats_data()
@@ -340,7 +467,33 @@ ROUTES = {
     ("POST", "/api/exam/submit"): "exam_submit", ("POST", "/api/exam/close"): "exam_close",
     ("GET", "/api/readiness"): "readiness", ("GET", "/api/guide"): "guide",
     ("POST", "/api/guide/notes"): "guide_notes", ("POST", "/api/settings"): "settings",
+    ("POST", "/api/pack"): "switch_pack", ("GET", "/api/labs"): "labs",
+    ("POST", "/api/lab/start"): "lab_start", ("POST", "/api/lab/out"): "lab_out",
+    ("POST", "/api/lab/in"): "lab_in", ("POST", "/api/lab/resize"): "lab_resize",
+    ("POST", "/api/lab/restart"): "lab_restart", ("POST", "/api/lab/hint"): "lab_hint",
+    ("POST", "/api/lab/check"): "lab_check", ("POST", "/api/lab/stop"): "lab_stop",
 }
+
+
+def token_path():
+    base = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(base) / "cert-quiz" / "web-token"
+
+
+def load_token(rotate: bool = False) -> str:
+    """Long-lived token in a 600 file, so a bookmarked link keeps working across restarts."""
+    p = token_path()
+    if not rotate:
+        try:
+            t = p.read_text().strip()
+            if len(t) >= 32:
+                return t
+        except OSError:
+            pass
+    t = secrets.token_urlsafe(32)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    core._write_private(p, t + "\n")
+    return t
 
 
 def make_handler(app: App, token: str, allowed_hosts: set[str]):
@@ -412,7 +565,7 @@ def make_handler(app: App, token: str, allowed_hosts: set[str]):
 
 
 def serve(args, gen, ver, gen_error: str | None = None) -> None:
-    token = secrets.token_urlsafe(24)
+    token = load_token(rotate=getattr(args, "new_token", False))
     host, port = args.host, args.port
     loopback = host in ("127.0.0.1", "localhost", "::1")
     if not loopback:
@@ -421,6 +574,10 @@ def serve(args, gen, ver, gen_error: str | None = None) -> None:
     allowed = {f"{host}:{port}".lower()}
     if loopback:
         allowed |= {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+    public = [h.strip().lower() for h in (getattr(args, "public_host", None) or []) if h.strip()]
+    for h in public:
+        allowed |= {h, f"{h}:443"}
+    cq_lab.cleanup_stale()
     app = App(gen, ver, not args.fast, gen_error)
     httpd = ThreadingHTTPServer((host, port), make_handler(app, token, allowed))
     shown = "127.0.0.1" if loopback else host
@@ -429,7 +586,10 @@ def serve(args, gen, ver, gen_error: str | None = None) -> None:
     print(f"Writer: {gen.name if gen else 'NONE (' + str(gen_error) + ')'}   "
           f"Checker: {ver.name if ver else 'none'}")
     print(f"Open: {url}")
-    print("The token in that link is your session key; don't share it. Ctrl+C stops the server.")
+    for h in public:
+        print(f"Public:  https://{h}/#t=<same token>   (only behind Cloudflare Access)")
+    print("The token in that link is your key; don't share it. Bookmark it or store it in Bitwarden.\n"
+          "It stays the same across restarts (--new-token rotates it). Ctrl+C stops the server.")
     if not args.no_open:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
@@ -437,7 +597,6 @@ def serve(args, gen, ver, gen_error: str | None = None) -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        if app.quiz:
-            app.quiz.flush()
+        app.shutdown()
         httpd.server_close()
         print("\nStopped." + ("  An unsubmitted exam stays available." if app.exam and not app.exam.report else ""))

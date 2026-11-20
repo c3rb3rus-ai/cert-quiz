@@ -27,6 +27,9 @@ Typical use:
     cert_quiz.py --stats                # mastery, ratings, weak topics, review queue
     cert_quiz.py --readiness            # readiness score + time-to-ready range
     cert_quiz.py --guide                # adaptive study guide: only what you don't know yet
+    cert_quiz.py --labs                 # hands-on terminal labs in this pack
+    cert_quiz.py --lab lx-perms         # do one in a throwaway container (needs podman)
+    cert_quiz.py --pack linux-fundamentals   # switch exam pack
 """
 from __future__ import annotations
 
@@ -354,6 +357,9 @@ def print_guide(g: dict, top: int = 6) -> None:
             print(wrap("Weak topics: " + "; ".join(o["weak_topics"]), "  "))
         for x in o["read"]:
             print(wrap("Read: " + x, "  "))
+        for tl in o.get("terminal_labs", []):
+            print(wrap(f"Terminal lab: cert-quiz --lab {tl['id']}  ({tl['title']}"
+                       + (f", done x{tl['done']})" if tl["done"] else ")"), "  "))
         if o["lab"]:
             print(wrap("Hands-on: " + o["lab"], "  "))
         n = o.get("notes")
@@ -421,6 +427,14 @@ def main() -> None:
     p.add_argument("--host", default="127.0.0.1", help="web: bind address (default 127.0.0.1)")
     p.add_argument("--port", type=int, default=8765, help="web: port (default 8765)")
     p.add_argument("--no-open", action="store_true", help="web: don't open a browser")
+    p.add_argument("--public-host", action="append", metavar="HOST",
+                   help="web: also accept this hostname (only behind Cloudflare Tunnel + Access)")
+    p.add_argument("--new-token", action="store_true", help="web: rotate the saved access token")
+    p.add_argument("--labs", action="store_true", help="list the pack's hands-on terminal labs")
+    p.add_argument("--lab", metavar="ID", help="do one terminal lab in a throwaway container")
+    p.add_argument("--lab-build", action="store_true", help="build the lab container image (once)")
+    p.add_argument("--import-history", metavar="FILE",
+                   help="merge another machine's history.jsonl for this pack into this one")
     p.add_argument("--stats", action="store_true")
     p.add_argument("--readiness", action="store_true", help="readiness score and time-to-ready estimate")
     p.add_argument("--guide", action="store_true", help="adaptive study guide from your results")
@@ -470,6 +484,27 @@ def main() -> None:
             print(f"Wrote {out}")
         else:
             print_guide(g)
+        return
+    if args.lab_build:
+        import cq_lab
+        try:
+            cq_lab.build_image()
+        except cq_lab.LabError as e:
+            sys.exit(str(e))
+        return
+    if args.import_history:
+        try:
+            r = core.import_history(Path(args.import_history))
+        except OSError as e:
+            sys.exit(f"Could not read {args.import_history}: {e}")
+        print(f"Read {r['read']} record(s), added {r['added']} new." +
+              (f" Old history backed up to {r['backup']}" if r["backup"] else ""))
+        return
+    if args.labs:
+        print_labs()
+        return
+    if args.lab:
+        run_lab(args.lab)
         return
     if args.list_exams:
         for x in core.list_exams():
@@ -565,6 +600,79 @@ def main() -> None:
     except KeyboardInterrupt:
         sess.flush()
         print("\nStopped.")
+
+
+def print_labs() -> None:
+    import cq_lab
+    labs = core.lab_list()
+    if not labs:
+        print(f"No terminal labs in {core.PACK['name']} yet.")
+        return
+    st = cq_lab.status()
+    print(f"Terminal labs for {core.PACK['name']}  (sandbox: {st['runtime'] or 'NONE: sudo apt install podman'}, "
+          f"image {'ready' if st['image'] else 'not built: cert-quiz --lab-build'})")
+    for x in labs:
+        done = f"done x{x['done']} (last {x['last']})" if x["done"] else "not done"
+        print(f"  {x['id']:<12} {x['objective']:<5} {x['title']:<40} ~{x.get('minutes') or '?'} min  {done}")
+    print("Start one with: cert-quiz --lab <id>")
+
+
+def run_lab(lab_id: str) -> None:
+    import subprocess
+    import time
+    import cq_lab
+    try:
+        lab = core.find_lab(lab_id)
+    except core.PackError as e:
+        sys.exit(str(e))
+    print(f"Starting lab {lab['id']}: {lab['title']} (objective {lab['objective']})...")
+    try:
+        s = cq_lab.LabSession(lab, pty_shell=False)
+    except cq_lab.LabError as e:
+        sys.exit(str(e))
+
+    def tasks():
+        print("\n" + wrap(lab.get("intro", "")))
+        for i, t in enumerate(lab["tasks"], 1):
+            mark = "[x]" if i - 1 in s.passed else "[ ]"
+            print(wrap(f"{mark} {i}. {t['prompt']}", "  "))
+        print("\nCommands: shell (open the lab terminal; type exit to come back), check, hint N, tasks, quit")
+
+    try:
+        tasks()
+        print("Opening the shell now.")
+        subprocess.call(s.shell_argv())
+        while True:
+            cmd = ask("\nlab> ").lower()
+            if cmd in ("shell", "s", ""):
+                subprocess.call(s.shell_argv())
+            elif cmd in ("check", "c"):
+                for i, r in enumerate(s.check(), 1):
+                    print(f"  {'PASS' if r['ok'] else 'not yet'}  task {i}" + (f": {r['explain']}" if r["ok"] else ""))
+                if len(s.passed) == len(lab["tasks"]):
+                    if not s.recorded:
+                        core.record_lab(lab, len(s.hints_used), time.time() - s.started)
+                        s.recorded = True
+                        print("\nLab complete" + (" (hints used: counts as 'partly understand')." if s.hints_used else "."))
+                        readiness_line()
+                    print("Type quit to remove the container, or shell to keep exploring.")
+            elif cmd.startswith(("hint", "h ")):
+                try:
+                    i = int(cmd.split()[1]) - 1
+                    print(wrap("  Hint: " + s.hint(i)))
+                except (IndexError, ValueError):
+                    print("  Usage: hint 2")
+            elif cmd in ("tasks", "t"):
+                tasks()
+            elif cmd in ("quit", "q", "exit"):
+                break
+            else:
+                print("  shell, check, hint N, tasks or quit")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        s.stop()
+        print("Lab container removed.")
 
 
 if __name__ == "__main__":
