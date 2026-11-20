@@ -5,6 +5,9 @@ Security model (single user):
 - Binds 127.0.0.1 by default. Model URLs and API keys never reach the browser.
   Other devices reach it through an SSH tunnel (LAN) or Cloudflare Tunnel + Access
   (anywhere, --public-host); the server itself is never exposed directly.
+- Anything that arrives through Cloudflare (public hostname or Cloudflare headers) must
+  carry a valid Cloudflare Access JWT, verified here (cq_access.py). --public-host without
+  --access-team/--access-aud refuses to start, so a dashboard mistake fails closed.
 - A random token is put in the URL fragment (#t=...), which browsers never send to
   servers or in Referer headers. Every API call must carry it in X-Token. The token is
   kept in a 600 file so a bookmarked link keeps working; --new-token rotates it.
@@ -21,12 +24,14 @@ import hmac
 import json
 import os
 import secrets
+import sys
 import threading
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import cq_access
 import cq_core as core
 import cq_lab
 
@@ -496,7 +501,11 @@ def load_token(rotate: bool = False) -> str:
     return t
 
 
-def make_handler(app: App, token: str, allowed_hosts: set[str]):
+CF_HEADERS = ("Cf-Access-Jwt-Assertion", "Cf-Ray", "Cf-Connecting-Ip")
+
+
+def make_handler(app: App, token: str, allowed_hosts: set[str], public_hosts: set[str] = frozenset(),
+                 access: "cq_access.AccessVerifier | None" = None):
     class Handler(BaseHTTPRequestHandler):
         server_version = "cert-quiz"
         sys_version = ""
@@ -519,9 +528,21 @@ def make_handler(app: App, token: str, allowed_hosts: set[str]):
         def _host_ok(self) -> bool:
             return (self.headers.get("Host") or "").lower() in allowed_hosts
 
+        def _via_cloudflare(self) -> bool:
+            host = (self.headers.get("Host") or "").lower().rsplit(":", 1)[0]
+            return host in public_hosts or any(self.headers.get(h) for h in CF_HEADERS)
+
         def _handle(self, method: str):
             if not self._host_ok():
                 return self._send(421, b"bad host", "text/plain")
+            if self._via_cloudflare():
+                if not access:
+                    return self._send(403, b"Cloudflare request but Access checking is not configured",
+                                      "text/plain")
+                try:
+                    access.verify(self.headers.get("Cf-Access-Jwt-Assertion", ""))
+                except cq_access.AccessError as e:
+                    return self._send(403, f"Access check failed: {e}".encode(), "text/plain")
             path = self.path.split("?", 1)[0]
             if method == "GET" and path in STATIC:
                 name, ctype = STATIC[path]
@@ -577,17 +598,31 @@ def serve(args, gen, ver, gen_error: str | None = None) -> None:
     public = [h.strip().lower() for h in (getattr(args, "public_host", None) or []) if h.strip()]
     for h in public:
         allowed |= {h, f"{h}:443"}
+    access = None
+    team, aud = getattr(args, "access_team", None), getattr(args, "access_aud", None)
+    if team or aud:
+        try:
+            access = cq_access.AccessVerifier(team or "", aud or "", getattr(args, "access_email", None))
+            access.check()
+        except cq_access.AccessError as e:
+            raise SystemExit(f"Cloudflare Access check not usable: {e}")
+    if public and not access:
+        raise SystemExit("--public-host needs --access-team and --access-aud (fail closed: the quiz is "
+                         "never published without verifying Cloudflare Access logins).")
     cq_lab.cleanup_stale()
     app = App(gen, ver, not args.fast, gen_error)
-    httpd = ThreadingHTTPServer((host, port), make_handler(app, token, allowed))
+    httpd = ThreadingHTTPServer((host, port), make_handler(app, token, allowed, set(public), access))
     shown = "127.0.0.1" if loopback else host
     url = f"http://{shown}:{port}/#t={token}"
     print(f"cert-quiz {core.VERSION} [{core.PACK['name']}] browser version")
     print(f"Writer: {gen.name if gen else 'NONE (' + str(gen_error) + ')'}   "
           f"Checker: {ver.name if ver else 'none'}")
-    print(f"Open: {url}")
+    if sys.stdout.isatty():
+        print(f"Open: {url}")
+    else:   # running as a service: never write the token into logs
+        print(f"Open: http://{shown}:{port}/#t=<token in {token_path()}>")
     for h in public:
-        print(f"Public:  https://{h}/#t=<same token>   (only behind Cloudflare Access)")
+        print(f"Public:  https://{h}/#t=<same token>   (Cloudflare Access verified: {access.issuer})")
     print("The token in that link is your key; don't share it. Bookmark it or store it in Bitwarden.\n"
           "It stays the same across restarts (--new-token rotates it). Ctrl+C stops the server.")
     if not args.no_open:

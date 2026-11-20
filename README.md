@@ -87,6 +87,7 @@ read -rs JSAI_X3_API_KEY && export JSAI_X3_API_KEY
 | `cert-quiz --lab-build` | Build the lab container image once (needs podman or docker, internet once) |
 | `cert-quiz --import-history FILE` | Merge another machine's `history.jsonl` for this pack (dedupes, keeps a .bak) |
 | `cert-quiz --web --public-host quiz.example.com` | Also accept that hostname (only behind Cloudflare Tunnel + Access) |
+| `... --access-team <team> --access-aud <tag> [--access-email you@x]` | Verify Cloudflare Access tokens (required with `--public-host`; env `CERT_QUIZ_ACCESS_*`) |
 | `cert-quiz --web --new-token` | Rotate the saved browser token (old links stop working) |
 | `cert-quiz --fast` | Turn off model "thinking" (faster, less careful) |
 
@@ -101,7 +102,7 @@ During a quiz: type the letter(s) (`B`, or `C,A,D,B` for PBQs), `s` skips, `q` q
 **Other devices.** Don't use `--host 0.0.0.0`: it's plain HTTP to your whole network. Instead:
 
 - **LAN:** an SSH tunnel from the other device: `ssh -N -L 8765:127.0.0.1:8765 <server>`, then open the same link on that device. Encrypted, key-authenticated, nothing new exposed.
-- **Anywhere:** Cloudflare Tunnel (outbound-only `cloudflared` on the server pointing at `http://127.0.0.1:8765`) plus a Cloudflare Access policy that admits only you, and `--public-host <hostname>`. Never publish the hostname without the Access policy in place; the token is the second lock, not the only one.
+- **Anywhere (phone):** Cloudflare Tunnel (outbound-only `cloudflared`, no open ports) plus a Cloudflare Access policy that admits only you. cert-quiz verifies the Access login token itself (signature, audience, issuer, expiry, optional email), so a request that comes through Cloudflare without a valid token gets 403 even if the dashboard policy is wrong, and `--public-host` refuses to start without `--access-team`/`--access-aud`. Always-on systemd service with TPM-encrypted keys, hardened tunnel unit and step-by-step setup: [docs/remote-access.md](docs/remote-access.md). The lab terminal has a key bar (Tab, Ctrl+C, arrows) for phone keyboards.
 
 One server, one history: run the server on one machine and reach it from the others, instead of keeping separate histories. `--import-history` merges an old one.
 

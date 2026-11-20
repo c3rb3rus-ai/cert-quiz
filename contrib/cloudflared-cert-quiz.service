@@ -1,0 +1,34 @@
+# Cloudflare Tunnel connector for cert-quiz, as a hardened SYSTEM service.
+# The tunnel token is a systemd credential encrypted with this machine's TPM + host key,
+# so it is never stored in plaintext and never appears on a command line (ps, logs).
+# Install: see docs/remote-access.md (needs cloudflared 2025.4 or newer for --token-file).
+[Unit]
+Description=Cloudflare Tunnel for cert-quiz
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+LoadCredentialEncrypted=tunnel-token:/etc/cloudflared/cert-quiz-tunnel.cred
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run --token-file %d/tunnel-token
+Restart=on-failure
+RestartSec=10
+# Runs as a throwaway unprivileged user with almost no view of the system.
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

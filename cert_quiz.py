@@ -427,8 +427,16 @@ def main() -> None:
     p.add_argument("--host", default="127.0.0.1", help="web: bind address (default 127.0.0.1)")
     p.add_argument("--port", type=int, default=8765, help="web: port (default 8765)")
     p.add_argument("--no-open", action="store_true", help="web: don't open a browser")
-    p.add_argument("--public-host", action="append", metavar="HOST",
+    env_hosts = [h for h in os.environ.get("CERT_QUIZ_PUBLIC_HOST", "").split(",") if h.strip()]
+    p.add_argument("--public-host", action="append", metavar="HOST", default=env_hosts or None,
                    help="web: also accept this hostname (only behind Cloudflare Tunnel + Access)")
+    p.add_argument("--access-team", default=os.environ.get("CERT_QUIZ_ACCESS_TEAM"),
+                   help="web: Cloudflare Zero Trust team name; Access logins are verified")
+    p.add_argument("--access-aud", default=os.environ.get("CERT_QUIZ_ACCESS_AUD"),
+                   help="web: the Access application's AUD tag")
+    env_emails = [e for e in os.environ.get("CERT_QUIZ_ACCESS_EMAIL", "").split(",") if e.strip()]
+    p.add_argument("--access-email", action="append", default=env_emails or None,
+                   help="web: only accept these Access identities (optional extra check)")
     p.add_argument("--new-token", action="store_true", help="web: rotate the saved access token")
     p.add_argument("--labs", action="store_true", help="list the pack's hands-on terminal labs")
     p.add_argument("--lab", metavar="ID", help="do one terminal lab in a throwaway container")

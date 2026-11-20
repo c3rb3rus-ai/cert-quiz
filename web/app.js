@@ -839,6 +839,11 @@ async function startLab(id) {
     h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn", type: "button", text: "Back to labs", onclick: labsView })))); }
 }
 
+let sendChain = Promise.resolve();
+function sendKeys(d) {
+  sendChain = sendChain.then(() => api("POST", "/api/lab/in", { data: d })).catch(e => toast(e.message));
+}
+
 function labView(lab) {
   keyHandler = null;
   const passed = new Set(lab.passed);
@@ -855,6 +860,12 @@ function labView(lab) {
   renderTasks();
   const status = h("div", { class: "small muted" });
   const termBox = h("div", { class: "term" });
+  // Phone/tablet keyboards have no Tab, Ctrl or arrows: a key bar sends them.
+  const KEYS = [["Tab", "\t"], ["Ctrl+C", "\x03"], ["Ctrl+D", "\x04"], ["Esc", "\x1b"], ["↑", "\x1b[A"], ["↓", "\x1b[B"],
+    ["←", "\x1b[D"], ["→", "\x1b[C"], ["|", "|"], ["~", "~"], ["/", "/"], ["-", "-"], ["*", "*"], [">", ">"]];
+  const keyBar = h("div", { class: "keybar", "aria-label": "Terminal keys" },
+    KEYS.map(([label, seq]) => h("button", { class: "btn tiny", type: "button", text: label,
+      onclick: () => { sendKeys(seq); if (labTerm) labTerm.focus(); } })));
   const check = h("button", { class: "btn primary", type: "button", text: "Check my work" });
   check.addEventListener("click", async () => {
     check.disabled = true; status.textContent = "Checking…";
@@ -875,7 +886,7 @@ function labView(lab) {
     h("p", { class: "small muted", text: `Objective ${lab.objective} · ~${lab.minutes || "?"} min · no network in the box · sudo works · it is deleted when you end the lab (or after 30 idle minutes)` }),
     lab.intro ? h("p", { text: lab.intro }) : null,
     h("div", { class: "card" }, list, h("div", { class: "row" }, check, restart, end), status),
-    termBox);
+    keyBar, termBox);
 
   if (typeof Terminal === "undefined") { termBox.textContent = "Terminal failed to load (vendor/xterm.js)."; return; }
   const term = new Terminal({ cursorBlink: true, fontSize: 14, scrollback: 5000, convertEol: false,
@@ -886,8 +897,7 @@ function labView(lab) {
   term._fit = fit;
   term.open(termBox);
   labTerm = term;
-  let sendChain = Promise.resolve();
-  term.onData(d => { sendChain = sendChain.then(() => api("POST", "/api/lab/in", { data: d })).catch(e => status.textContent = e.message); });
+  term.onData(sendKeys);
   window.addEventListener("resize", fitLab);
   setTimeout(() => { fitLab(); term.focus(); }, 50);
 

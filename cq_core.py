@@ -20,7 +20,7 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 DEFAULT_PACK = "sy0-701"
 ROOT = Path(__file__).resolve().parent
 PACKS_DIR = ROOT / "packs"
@@ -1351,13 +1351,17 @@ def misses_by_objective(hist: list[dict]) -> dict:
             continue
         q = r["question"]
         resp = r.get("response")
-        out[r["objective"]].append({
-            "date": r["ts"][:10], "type": qtype(q), "topic": r.get("topic", ""),
-            "concept": r.get("concept", ""), "question": render_text(q),
-            "your_answer": answer_letters(q, resp) if resp is not None else None,
-            "correct_answer": answer_letters(q, q["answer"]),
-            "status": "wrong" if r["result"] == "wrong" else f"right but rated {rt}/5",
-            "explanation": explanation(q)})
+        try:
+            item = {
+                "date": r["ts"][:10], "type": qtype(q), "topic": r.get("topic", ""),
+                "concept": r.get("concept", ""), "question": render_text(q),
+                "your_answer": answer_letters(q, resp) if resp is not None else None,
+                "correct_answer": answer_letters(q, q["answer"]),
+                "status": "wrong" if r["result"] == "wrong" else f"right but rated {rt}/5",
+                "explanation": explanation(q)}
+        except (KeyError, TypeError, IndexError, ValueError):
+            continue          # skip a malformed (e.g. hand-edited or imported) history line
+        out[r.get("objective", "")].append(item)
     for v in out.values():
         v.sort(key=lambda x: x["date"], reverse=True)
     return out

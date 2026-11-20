@@ -1,0 +1,28 @@
+# cert-quiz browser server as an always-on systemd USER service (127.0.0.1:8765 only).
+# Install: see docs/remote-access.md. Model API keys are systemd credentials encrypted
+# with this machine's TPM + host key (systemd-creds --user), so they are never stored in
+# plaintext and are useless if the files are copied to another machine.
+[Unit]
+Description=cert-quiz web server (127.0.0.1:8765)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Non-secret settings: model URLs, public host, Access team/AUD (file mode 600)
+EnvironmentFile=%h/.config/cert-quiz/web.env
+LoadCredentialEncrypted=x3-key:%h/.config/cert-quiz/x3-key.cred
+LoadCredentialEncrypted=desktop-key:%h/.config/cert-quiz/desktop-key.cred
+# %d = this service's private credentials directory (decrypted keys live only there, in memory)
+Environment=JSAI_X3_API_KEY_FILE=%d/x3-key
+Environment=JSAI_DESKTOP_API_KEY_FILE=%d/desktop-key
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 %h/Projects/cert-quiz/cert_quiz.py --web --no-open
+Restart=on-failure
+RestartSec=10
+UMask=0077
+# Note: NoNewPrivileges is NOT set on purpose: rootless podman (the lab sandbox) needs the
+# setuid newuidmap/newgidmap helpers to create its user namespace.
+
+[Install]
+WantedBy=default.target

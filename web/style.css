@@ -175,3 +175,13 @@ kbd { font: .8rem var(--mono); border: 1px solid var(--line); border-radius: 4px
   height: 60vh; min-height: 320px; margin-top: 12px; }
 .term .xterm { height: 100%; }
 @media (max-width: 600px) { .term { height: 55vh; } #packsel { max-width: 140px; } }
+.keybar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.keybar .btn.tiny { margin-left: 0; min-width: 40px; padding: 6px 10px; font-size: .85rem; font-family: ui-monospace, monospace; }
+@media (pointer: fine) and (min-width: 900px) { .keybar { opacity: .7; } }
+@media (max-width: 600px) {
+  .top { position: static; gap: 4px 8px; padding: 6px 10px; }
+  nav button { padding: 4px 7px; font-size: .9rem; }
+  .brand { font-size: .95rem; }
+  .clock { font-size: .95rem; padding: 2px 8px; }
+  .keybar .btn.tiny { padding: 6px 8px; min-width: 34px; }
+}
