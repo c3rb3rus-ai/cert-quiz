@@ -109,7 +109,12 @@
    "certificate authorities, root of trust, self-signed vs third-party",
    "CRL vs OCSP",
    "CSR generation",
-   "wildcard certificates"
+   "wildcard certificates",
+   "hash properties: preimage, second-preimage and collision resistance (second-preimage resistance stops a forged key matching a real fingerprint)",
+   "hash vs digital signature: a hash proves integrity only; a signature adds authenticity and non-repudiation (signed with the private key, verified with the public key)",
+   "verifying downloads: compare the full checksum or key fingerprint from an out-of-band trusted source; short key IDs and partial fingerprint checks fail",
+   "signature trust: a valid signature only proves the key holder signed, so pin the correct public key first",
+   "code signing and signed package repositories (e.g. apt signed-by keyrings)"
   ],
   "2.1": [
    "nation-state",
@@ -182,7 +187,10 @@
    "cryptographic attacks (downgrade, collision, birthday)",
    "password spraying vs brute force",
    "indicators (account lockout, concurrent sessions, blocked content, impossible travel)",
-   "indicators (resource consumption/inaccessibility, out-of-cycle logging, missing logs)"
+   "indicators (resource consumption/inaccessibility, out-of-cycle logging, missing logs)",
+   "birthday attack: collisions found in about 2^(n/2) work for an n-bit hash",
+   "collision vs second-preimage attacks (SHAttered 2017 SHA-1 collision cannot forge a match for an existing key or file)",
+   "brute-forced vanity keys that match short key IDs (Evil 32 attack on 32-bit PGP key IDs)"
   ],
   "2.5": [
    "segmentation",
