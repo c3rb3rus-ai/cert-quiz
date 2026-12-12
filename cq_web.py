@@ -505,7 +505,7 @@ CF_HEADERS = ("Cf-Access-Jwt-Assertion", "Cf-Ray", "Cf-Connecting-Ip")
 
 
 def make_handler(app: App, token: str, allowed_hosts: set[str], public_hosts: set[str] = frozenset(),
-                 access: "cq_access.AccessVerifier | None" = None):
+                 access: cq_access.AccessVerifier | None = None):
     class Handler(BaseHTTPRequestHandler):
         server_version = "cert-quiz"
         sys_version = ""

@@ -1,0 +1,8 @@
+# Secret-scan settings. Start from gitleaks' built-in rules and skip
+# vendored third-party code, whose minified JavaScript looks like random keys.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "vendored third-party files"
+paths = ['''^web/vendor/''']

@@ -12,7 +12,6 @@ import json
 import os
 import random
 import re
-import sys
 import threading
 import time
 import urllib.error
@@ -118,6 +117,8 @@ class Provider:
             raise ProviderError(
                 f"JSAI_{up}_URL is not set. Example: export JSAI_{up}_URL=http://<host>:8080"
             )
+        if not url.lower().startswith(("http://", "https://")):
+            raise ProviderError(f"JSAI_{up}_URL must start with http:// or https:// (got {url!r})")
         url = url.rstrip("/")
         if url.endswith("/v1"):
             url = url[:-3]
@@ -137,9 +138,9 @@ class Provider:
         return h
 
     def check(self) -> str:
-        req = urllib.request.Request(self.models_endpoint, headers=self._headers())
+        req = urllib.request.Request(self.models_endpoint, headers=self._headers())  # noqa: S310 - scheme checked in __init__
         try:
-            with urllib.request.urlopen(req, timeout=15) as r:
+            with urllib.request.urlopen(req, timeout=15) as r:  # noqa: S310 - scheme checked in __init__
                 data = json.load(r)
         except urllib.error.HTTPError as e:
             if e.code == 401:
@@ -164,11 +165,11 @@ class Provider:
                 "reasoning_effort": "medium" if think else "low",
             },
         }
-        req = urllib.request.Request(
+        req = urllib.request.Request(  # noqa: S310 - scheme checked in __init__
             self.endpoint, data=json.dumps(body).encode(), headers=self._headers(), method="POST"
         )
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:  # noqa: S310 - scheme checked in __init__
                 data = json.load(r)
         except urllib.error.HTTPError as e:
             detail = e.read().decode(errors="replace")[:300]

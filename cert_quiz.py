@@ -628,6 +628,7 @@ def print_labs() -> None:
 def run_lab(lab_id: str) -> None:
     import subprocess
     import time
+
     import cq_lab
     try:
         lab = core.find_lab(lab_id)

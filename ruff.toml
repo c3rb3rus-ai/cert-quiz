@@ -1,0 +1,22 @@
+# Lint rules for cert-quiz. Run: ruff check .
+line-length = 130
+target-version = "py311"
+
+[lint]
+# E/W pycodestyle, F pyflakes (real bugs), I import order, B bugbear,
+# S bandit (security), UP pyupgrade.
+select = ["E", "W", "F", "I", "B", "S", "UP"]
+ignore = [
+    "S101",   # assert is how pytest checks things
+    "E731",   # small lambdas are fine here
+    "E501",   # a few long prompt strings read better on one line
+    "E741",   # one short loop variable
+    "B904",   # error messages are written for the user; chained tracebacks add noise
+    "B905",   # zip() inputs are length-checked before scoring
+    "S311",   # random picks quiz topics and shuffles options; nothing secret uses it
+    "S603",   # subprocess calls pass argument lists (no shell) to podman/docker/ssh
+    "S606",   # same: lab shell starts with an argument list, no shell string
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S"]

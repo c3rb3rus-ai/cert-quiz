@@ -62,6 +62,8 @@ class AccessVerifier:
             raise AccessError("Access team name and AUD tag are both required")
         self.issuer = f"https://{team}.cloudflareaccess.com"
         self.certs_url = os.environ.get("CERT_QUIZ_ACCESS_CERTS_URL") or self.issuer + "/cdn-cgi/access/certs"
+        if not self.certs_url.lower().startswith(("http://", "https://")):
+            raise AccessError("the Access certs URL must start with https://")
         self.aud = aud.strip()
         self.emails = {x.strip().lower() for x in (emails or []) if x.strip()}
         self.keys: dict[str, tuple[int, int]] = {}
@@ -74,7 +76,7 @@ class AccessVerifier:
                 return
             if force and time.time() - self.fetched < 30:      # don't hammer on bad kids
                 return
-            with urllib.request.urlopen(self.certs_url, timeout=10) as r:
+            with urllib.request.urlopen(self.certs_url, timeout=10) as r:  # noqa: S310 - scheme checked in __init__
                 data = json.loads(r.read(1_000_000))
             keys = {}
             for k in data.get("keys", []):
