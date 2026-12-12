@@ -52,17 +52,22 @@ def load_pack(name: str) -> None:
         p = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError) as e:
         raise PackError(f"Cannot load pack {name} ({e}). Try --list-packs.")
-    DOMAINS = {k: (v["name"], v["weight"]) for k, v in p["domains"].items()}
-    OBJECTIVES = p["objectives"]
-    TOPICS = p.get("topics", {})
-    for o in OBJECTIVES:
-        if dom_of(o) not in DOMAINS:
-            raise PackError(f"Pack error: objective {o} has no domain {dom_of(o)}")
-        TOPICS.setdefault(o, [OBJECTIVES[o]])
-    for lab in p.get("terminal_labs", []):
-        if lab.get("objective") not in OBJECTIVES or not lab.get("tasks"):
-            raise PackError(f"Pack error: terminal lab {lab.get('id')} has a bad objective or no tasks")
+    # Build everything in locals first, so a broken pack leaves the loaded one untouched.
+    try:
+        domains = {k: (v["name"], v["weight"]) for k, v in p["domains"].items()}
+        objectives = p["objectives"]
+        topics = p.get("topics", {})
+        for o in objectives:
+            if dom_of(o) not in domains:
+                raise PackError(f"Pack error: objective {o} has no domain {dom_of(o)}")
+            topics.setdefault(o, [objectives[o]])
+        for lab in p.get("terminal_labs", []):
+            if lab.get("objective") not in objectives or not lab.get("tasks"):
+                raise PackError(f"Pack error: terminal lab {lab.get('id')} has a bad objective or no tasks")
+    except (KeyError, TypeError, AttributeError) as e:
+        raise PackError(f"Pack error in {name}: missing or malformed field {e}")
     p["exam"] = {**EXAM_DEFAULTS, **p.get("exam", {})}
+    DOMAINS, OBJECTIVES, TOPICS = domains, objectives, topics
     PACK = p
     HISTORY = data_dir() / "history.jsonl"
 
@@ -602,11 +607,14 @@ def credit_of(r: dict) -> float:
     return float(r.get("score", 0.0) or 0.0) * 0.5   # partial PBQ credit, discounted
 
 
+UNKNOWN_TIME = dt.datetime(1970, 1, 1)   # missing/garbled timestamps count as very old, never as fresh
+
+
 def parse_ts(r: dict) -> dt.datetime:
     try:
         return dt.datetime.fromisoformat(r["ts"])
-    except (KeyError, ValueError):
-        return dt.datetime.now()
+    except (KeyError, TypeError, ValueError):
+        return UNKNOWN_TIME
 
 
 def decay(r: dict, now: dt.datetime) -> float:
