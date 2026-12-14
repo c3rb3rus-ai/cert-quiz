@@ -558,7 +558,12 @@ def make_handler(app: App, token: str, allowed_hosts: set[str], public_hosts: se
                 return self._json(403, {"error": "cross-origin request refused"})
             body = {}
             if method == "POST":
-                n = int(self.headers.get("Content-Length") or 0)
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    return self._json(400, {"error": "bad Content-Length"})
+                if n < 0:      # -1 would make read() wait for the client to close: a stuck thread
+                    return self._json(400, {"error": "bad Content-Length"})
                 if n > MAX_BODY:
                     return self._json(413, {"error": "request too large"})
                 if "application/json" not in (self.headers.get("Content-Type") or ""):
