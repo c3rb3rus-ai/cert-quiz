@@ -4,11 +4,52 @@ A private certification-exam quiz partner that runs on **your own local LLMs**. 
 
 It ships with a CompTIA Security+ SY0-701 pack and a hands-on Linux Fundamentals pack. Other exams are just another JSON file in `packs/`.
 
+## At a glance
+
+| | |
+|---|---|
+| **What** | A study tool that writes, cross-checks and grades practice exam items with two local LLMs, tracks mastery per objective, and runs hands-on terminal labs in a sandbox. |
+| **Why** | Commercial question banks run out and don't adapt. Local models make unlimited items without sending study data to a third party. |
+| **Stack** | Python 3 standard library only (the app has zero runtime dependencies), vanilla JS front end, rootless podman for labs, systemd, Cloudflare Tunnel + Access. |
+| **Status** | In daily use for Security+ SY0-701 prep. Reachable from a phone anywhere, behind three layers of access control. |
+| **Evidence** | 58 tests, CI on every push (pytest, ruff with security rules, gitleaks over full history), [threat model](SECURITY.md), [glossary](GLOSSARY.md). |
+
+```mermaid
+flowchart LR
+    user["Browser or terminal"] --> app["cert-quiz engine<br/>(cq_core.py)"]
+    app -->|"1. write item"| writer["Writer model<br/>(local LLM)"]
+    app -->|"2. answer it blind"| checker["Checker model<br/>(different family)"]
+    checker -->|"disagree"| disputed["Disputed:<br/>excluded from scoring"]
+    checker -->|"agree"| ask["Ask the user"]
+    ask --> history["History<br/>mastery, readiness, review queue"]
+    history --> app
+    app --> lab["Sandbox lab<br/>(no network container)"]
+```
+
+### Design decisions
+
+- **Two models from different families, not one.** One model grading its own questions repeats its own mistakes. A Checker from another family answers each item blind, and any disagreement marks the item Disputed instead of teaching a wrong fact.
+- **Standard library only.** No third-party packages at runtime means no supply-chain updates to track on a machine that holds API keys. The JWT check implements RS256 verification directly (`cq_access.py`), with the fail-closed behaviour pinned down by tests.
+- **Fail closed at every layer.** Remote access goes through Cloudflare Access, then a tunnel that checks the login token, then the app checking it again. A dashboard mistake ends in a 403, not an exposed app. Details in [SECURITY.md](SECURITY.md).
+- **Secrets sealed to the TPM.** Model keys and the tunnel token are systemd credentials bound to the machine, so a copied file is useless elsewhere.
+- **Readiness is held down by the weakest domain.** A high average can hide a failing domain. The exam is pass/fail overall, but weak domains are where points are lost.
+- **Local option shuffling.** Models put the right answer in the same slot far too often, so options are reshuffled locally after generation.
+
+## Development
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt ruff
+python3 -m pytest          # 58 tests, about 5 seconds
+ruff check .
+ln -sf ../../scripts/pre-commit .git/hooks/pre-commit   # run the same checks before each commit
+```
+
 ## How it works
 
 - **Terminal or browser.** Same engine, same history. `cert-quiz` runs in the terminal; `cert-quiz --web` opens a local browser version with drag-and-drop PBQs.
 - **Two models, cross-checked.** One model writes a question for a specific exam topic. A second model answers the same question on its own. If it disagrees with the answer key, or calls the question flawed, the question is marked **DISPUTED** and left out of your score. Different model families rarely make the same mistake, so a disagreement is a signal to check the source.
-- **Covers the whole syllabus.** Each question targets one topic from the pack (385 topics in the SY0-701 pack), unseen and recently-missed topics first.
+- **Covers the whole syllabus.** Each question targets one topic from the pack (393 topics in the SY0-701 pack), unseen and recently-missed topics first.
 - **Adapts to you.** Mastery per objective is recency-weighted (7-day half-life). Weak objectives come up 3–4x as often as mastered ones while keeping the exam's domain weighting. Difficulty is set per objective (easy < 50%, exam level 50–85%, hard > 85%).
 - **Performance-based questions.** Multiple response (choose 2–3), ordering, matching (with unused distractors) and table classification, with partial credit. Pick the mix: `-n 20 --pbq 4`.
 - **Understanding ratings.** After a correct answer you rate how well you understood it, 1–5:
