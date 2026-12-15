@@ -162,6 +162,7 @@ kbd { font: .8rem var(--mono); border: 1px solid var(--line); border-radius: 4px
 /* v1.4: pack picker, labs, terminal */
 #packsel { margin-left: 8px; font-size: .85rem; padding: 4px 6px; max-width: 220px; }
 .labrow { margin-top: 8px; }
+.labrow select { width: auto; flex: 0 0 auto; padding: 4px 8px; }
 .tasks { padding-left: 0; list-style: none; margin: 0 0 10px; }
 .task { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .task:last-child { border-bottom: 0; }

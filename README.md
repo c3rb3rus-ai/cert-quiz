@@ -2,7 +2,7 @@
 
 A private certification-exam quiz partner that runs on **your own local LLMs**. Nothing leaves your network.
 
-It ships with a CompTIA Security+ SY0-701 pack and a hands-on Linux Fundamentals pack. Other exams are just another JSON file in `packs/`.
+It ships with a CompTIA Security+ SY0-701 pack, a hands-on Linux Fundamentals pack and a hands-on Text Editors pack (Neovim, Vim, minimal vi, nano, VS Code). Other exams are just another JSON file in `packs/`.
 
 ## At a glance
 

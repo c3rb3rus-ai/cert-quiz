@@ -440,6 +440,8 @@ def main() -> None:
     p.add_argument("--new-token", action="store_true", help="web: rotate the saved access token")
     p.add_argument("--labs", action="store_true", help="list the pack's hands-on terminal labs")
     p.add_argument("--lab", metavar="ID", help="do one terminal lab in a throwaway container")
+    p.add_argument("--editor", choices=sorted(core.EDITORS), help="editor for --lab, if the lab offers a choice "
+                   "(sets $EDITOR in the lab shell)")
     p.add_argument("--lab-build", action="store_true", help="build the lab container image (once)")
     p.add_argument("--import-history", metavar="FILE",
                    help="merge another machine's history.jsonl for this pack into this one")
@@ -512,7 +514,7 @@ def main() -> None:
         print_labs()
         return
     if args.lab:
-        run_lab(args.lab)
+        run_lab(args.lab, args.editor)
         return
     if args.list_exams:
         for x in core.list_exams():
@@ -625,7 +627,7 @@ def print_labs() -> None:
     print("Start one with: cert-quiz --lab <id>")
 
 
-def run_lab(lab_id: str) -> None:
+def run_lab(lab_id: str, editor: str | None = None) -> None:
     import subprocess
     import time
 
@@ -636,12 +638,16 @@ def run_lab(lab_id: str) -> None:
         sys.exit(str(e))
     print(f"Starting lab {lab['id']}: {lab['title']} (objective {lab['objective']})...")
     try:
-        s = cq_lab.LabSession(lab, pty_shell=False)
+        s = cq_lab.LabSession(lab, pty_shell=False, editor=editor)
     except cq_lab.LabError as e:
         sys.exit(str(e))
 
     def tasks():
         print("\n" + wrap(lab.get("intro", "")))
+        if s.editor:
+            others = [e for e in lab["editors"] if e != s.editor]
+            print(f"Editor: {s.editor} (open files with $EDITOR filename)"
+                  + (f". Others: --editor {' / '.join(others)}" if others else ""))
         for i, t in enumerate(lab["tasks"], 1):
             mark = "[x]" if i - 1 in s.passed else "[ ]"
             print(wrap(f"{mark} {i}. {t['prompt']}", "  "))

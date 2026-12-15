@@ -28,7 +28,9 @@ import threading
 import time
 from pathlib import Path
 
-IMAGE = "cert-quiz-lab:1"
+from cq_core import EDITORS
+
+IMAGE = "cert-quiz-lab:2"   # bump when labs/Containerfile changes, so --lab-build is required
 LABEL = "cert-quiz=lab"
 CONTAINERFILE_DIR = Path(__file__).resolve().parent / "labs"
 IDLE_MINUTES = 30
@@ -44,6 +46,26 @@ CAPS = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "SETUID", "SETGID", "KILL",
 
 class LabError(RuntimeError):
     pass
+
+
+def resolve_editor(lab: dict, choice) -> str | None:
+    """The editor for this lab: the user's choice if the lab offers it, else the lab's first."""
+    offered = lab.get("editors", [])
+    if not offered:
+        return None
+    if choice is None:
+        return offered[0]
+    if not isinstance(choice, str) or choice not in offered or choice not in EDITORS:
+        raise LabError(f"Pick one of this lab's editors: {', '.join(offered)}")
+    return choice
+
+
+def editor_env(editor: str | None) -> list[str]:
+    """podman/docker exec arguments that set $EDITOR and $VISUAL in the lab shell."""
+    if not editor:
+        return []
+    cmd = EDITORS[editor]
+    return ["-e", f"EDITOR={cmd}", "-e", f"VISUAL={cmd}"]
 
 
 def runtime() -> str | None:
@@ -98,8 +120,9 @@ def status() -> dict:
 class LabSession:
     """One running lab: container + interactive shell on a pseudo-terminal."""
 
-    def __init__(self, lab: dict, pty_shell: bool = True):
+    def __init__(self, lab: dict, pty_shell: bool = True, editor: str | None = None):
         self.lab = lab
+        self.editor = resolve_editor(lab, editor)
         self.pty_shell = pty_shell
         self.name = "cq-lab-" + secrets.token_hex(4)
         self.buf = bytearray()
@@ -143,7 +166,8 @@ class LabSession:
     def shell_argv(self) -> list[str]:
         """Command for an interactive shell in this lab (used directly by the terminal version)."""
         return [runtime(), "exec", "-it", "-u", "student", "-w", "/home/student",
-                "-e", "TERM=" + os.environ.get("TERM", "xterm-256color"), self.name, "bash", "-l"]
+                "-e", "TERM=" + os.environ.get("TERM", "xterm-256color"), *editor_env(self.editor),
+                self.name, "bash", "-l"]
 
     def _spawn_shell(self) -> None:
         rt = runtime()
@@ -252,5 +276,6 @@ class LabSession:
         lab = self.lab
         return {"id": lab["id"], "title": lab["title"], "objective": lab["objective"],
                 "intro": lab.get("intro", ""), "minutes": lab.get("minutes"),
+                "editors": lab.get("editors", []), "editor": self.editor,
                 "tasks": [{"prompt": t["prompt"], "has_hint": bool(t.get("hint"))} for t in lab["tasks"]],
                 "passed": sorted(self.passed), "hints": sorted(self.hints_used)}

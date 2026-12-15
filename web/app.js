@@ -824,17 +824,32 @@ async function labsView() {
     !d.labs.length ? h("p", { class: "muted", text: "This pack has no terminal labs yet." }) : null,
     Object.keys(byObj).map(o => h("div", { class: "card" },
       h("b", { text: `${o} ` }), h("span", { class: "muted", text: (INFO.objectives.find(x => x.objective === o) || {}).text || "" }),
-      byObj[o].map(l => h("div", { class: "row labrow" },
-        h("button", { class: "btn" + (l.done ? "" : " primary"), type: "button", text: "Start", disabled: !sb.image, onclick: () => startLab(l.id) }),
-        h("span", { text: l.title }),
-        h("span", { class: "small muted", text: ` ~${l.minutes || "?"} min · ${l.tasks} tasks · ` + (l.done ? `done ×${l.done} (last ${l.last})` : "not done") }))))));
+      byObj[o].map(l => {
+        const ed = editorPicker(l.editors || []);
+        return h("div", { class: "row labrow" },
+        h("button", { class: "btn" + (l.done ? "" : " primary"), type: "button", text: "Start", disabled: !sb.image,
+          onclick: () => startLab(l.id, ed ? ed.value : null) }),
+        h("span", { text: l.title }), ed,
+        h("span", { class: "small muted", text: ` ~${l.minutes || "?"} min · ${l.tasks} tasks · ` + (l.done ? `done ×${l.done} (last ${l.last})` : "not done") })); }))));
 }
 
-async function startLab(id) {
+// Labs that list "editors" let you pick one; it becomes $EDITOR in the lab shell.
+const EDITOR_NAMES = { nvim: "Neovim", vim: "Vim", vi: "vi (minimal)", nano: "nano" };
+function editorPicker(editors) {
+  if (editors.length < 2) return null;
+  let last = null;
+  try { last = localStorage.getItem("cq-editor"); } catch (_) { /* storage blocked */ }
+  const s = select(null, editors.map(e => [e, EDITOR_NAMES[e] || e]), editors.includes(last) ? last : editors[0]);
+  s.setAttribute("aria-label", "Editor for this lab");
+  s.addEventListener("change", () => { try { localStorage.setItem("cq-editor", s.value); } catch (_) { /* fine */ } });
+  return s;
+}
+
+async function startLab(id, editor) {
   stopLabUi();
   setNav("labs");
   show(spinner("Starting a fresh lab container…"));
-  try { labView(await api("POST", "/api/lab/start", { id })); }
+  try { labView(await api("POST", "/api/lab/start", editor ? { id, editor } : { id })); }
   catch (e) { show(h("div", { class: "card result wrong" }, h("h3", { text: "Lab didn't start" }), e.message,
     h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn", type: "button", text: "Back to labs", onclick: labsView })))); }
 }
@@ -885,6 +900,8 @@ function labView(lab) {
   show(h("h1", { text: lab.title }),
     h("p", { class: "small muted", text: `Objective ${lab.objective} · ~${lab.minutes || "?"} min · no network in the box · sudo works · it is deleted when you end the lab (or after 30 idle minutes)` }),
     lab.intro ? h("p", { text: lab.intro }) : null,
+    lab.editor ? h("p", { class: "small" }, h("b", { text: "Editor: " }), `${EDITOR_NAMES[lab.editor] || lab.editor}. Open a file with `,
+      h("code", { text: "$EDITOR filename" }), ". End the lab and start it again to switch editors.") : null,
     h("div", { class: "card" }, list, h("div", { class: "row" }, check, restart, end), status),
     keyBar, termBox);
 

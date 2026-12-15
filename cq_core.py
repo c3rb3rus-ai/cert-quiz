@@ -31,6 +31,10 @@ TOPICS: dict = {}       # "1.1" -> [topic, ...]
 HISTORY: Path | None = None
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
+# Editors a terminal lab may offer ("editors" in a lab). Name -> command run in the container.
+# A fixed allowlist: the chosen name comes from the browser and ends up on a command line.
+EDITORS = {"nvim": "nvim", "vim": "vim", "vi": "vim.tiny", "nano": "nano"}
+
 EXAM_DEFAULTS = {"minutes": 90, "questions": 90, "pbq": 5, "scale": [100, 900], "passing": 750}
 
 
@@ -63,6 +67,10 @@ def load_pack(name: str) -> None:
         for lab in p.get("terminal_labs", []):
             if lab.get("objective") not in objectives or not lab.get("tasks"):
                 raise PackError(f"Pack error: terminal lab {lab.get('id')} has a bad objective or no tasks")
+            bad = [e for e in lab.get("editors", []) if e not in EDITORS]
+            if bad or not isinstance(lab.get("editors", []), list):
+                raise PackError(f"Pack error: terminal lab {lab.get('id')} lists unknown editors {bad}; "
+                                f"known: {', '.join(EDITORS)}")
     except (KeyError, TypeError, AttributeError) as e:
         raise PackError(f"Pack error in {name}: missing or malformed field {e}")
     p["exam"] = {**EXAM_DEFAULTS, **p.get("exam", {})}
@@ -1527,6 +1535,7 @@ def lab_list(hist: list[dict] | None = None) -> list[dict]:
         if r.get("mode") == "lab" and r.get("result") == "correct":
             done[r.get("lab")].append(r["ts"][:10])
     return [{"id": x["id"], "title": x["title"], "objective": x["objective"], "minutes": x.get("minutes"),
+             "editors": x.get("editors", []),
              "tasks": len(x["tasks"]), "done": len(done[x["id"]]), "last": max(done[x["id"]], default=None)}
             for x in terminal_labs()]
 

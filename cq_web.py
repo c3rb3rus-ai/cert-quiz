@@ -145,12 +145,12 @@ class App:
             except core.PackError as e:
                 raise ApiError(str(e), 404)
             if self.lab:
-                if self.lab.lab["id"] == lab["id"] and self.lab.alive:
+                if self.lab.lab["id"] == lab["id"] and self.lab.alive and b.get("editor") in (None, self.lab.editor):
                     return self._lab_view()
                 self.lab.stop()
                 self.lab = None
             try:
-                self.lab = cq_lab.LabSession(lab)
+                self.lab = cq_lab.LabSession(lab, editor=b.get("editor"))
             except (cq_lab.LabError, OSError) as e:
                 raise ApiError(str(e), 503)
             return self._lab_view()

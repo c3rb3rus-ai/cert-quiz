@@ -1,0 +1,438 @@
+{
+ "id": "editors",
+ "name": "Text Editors (hands-on)",
+ "short_name": "Editors",
+ "source": "Objectives written for this tool. Not a vendor exam. Covers the editors used daily (Neovim, VS Code) and the ones met on servers during security work (vim, minimal vi, nano).",
+ "style": "Practical editor use for system administration, security and Python development. Items should test which keystroke or command does a task, what a command does, or why whitespace matters in a file format. Use exact key names and ex commands (e.g. :wq, :%s/old/new/g, Ctrl+O). The correct answer must be verifiable by trying it in the editor.",
+ "exam": {
+  "questions": 30,
+  "minutes": 30,
+  "pbq": 3,
+  "scale": [
+   0,
+   100
+  ],
+  "passing": 80
+ },
+ "domains": {
+  "1": {
+   "name": "Vim and Neovim (the vi family)",
+   "weight": 60
+  },
+  "2": {
+   "name": "nano",
+   "weight": 10
+  },
+  "3": {
+   "name": "VS Code",
+   "weight": 30
+  }
+ },
+ "objectives": {
+  "1.1": "Switch between normal, insert and visual modes and make basic edits.",
+  "1.2": "Save, discard and quit safely, including writing to another file.",
+  "1.3": "Move around a file quickly with jumps, searches and line numbers.",
+  "1.4": "Edit with operators, motions, counts, text objects, undo and repeat.",
+  "1.5": "See and fix invisible whitespace: tabs, trailing spaces and indentation.",
+  "1.6": "Search and replace with ranges, confirmation, delimiters and capture groups.",
+  "1.7": "Make a safe config edit in a minimal vi on a server or container.",
+  "2.1": "Edit, search, cut, save and exit in nano.",
+  "3.1": "Drive VS Code from the keyboard: command palette, quick open, multi-cursor.",
+  "3.2": "Work on a remote machine with VS Code Remote-SSH safely.",
+  "3.3": "Keep formatting consistent with .editorconfig and format-on-save (ruff).",
+  "3.4": "Use the integrated terminal, source control view and diffs."
+ },
+ "topics": {
+  "1.1": [
+   "normal mode vs insert mode",
+   "i, a, I, A, o, O enter insert mode",
+   "Esc returns to normal mode",
+   "x deletes the character under the cursor",
+   "Backspace in normal mode only moves left",
+   "v, V and Ctrl+V visual modes",
+   "r replaces one character",
+   "vimtutor"
+  ],
+  "1.2": [
+   ":w writes, :q quits, :wq and ZZ do both",
+   ":q! discards unsaved changes",
+   ":w newname writes a copy",
+   "E37 no write since last change",
+   "swap files and recovery after a crash",
+   ":e! reloads the file from disk"
+  ],
+  "1.3": [
+   "gg and G",
+   ":N and NG jump to line N",
+   "/pattern and ?pattern search, n and N",
+   "0, ^ and $ on a line",
+   "w, b, e word motions",
+   ":set number and :set relativenumber",
+   "% jumps to the matching bracket",
+   "Ctrl+O jumps back"
+  ],
+  "1.4": [
+   "d, y, c operators combine with motions",
+   "dd, yy, cc act on whole lines",
+   "counts: 3dd, 5j",
+   "p and P paste after and before",
+   "u undo, Ctrl+R redo",
+   ". repeats the last change",
+   "text objects: ciw, ci\", da(",
+   "registers: \"ayy and \"ap"
+  ],
+  "1.5": [
+   ":set list shows tabs as ^I and line ends as $",
+   "cat -A in the shell",
+   ":%s/\\s\\+$//e strips trailing whitespace",
+   "expandtab, tabstop, shiftwidth, softtabstop",
+   ":retab",
+   "Python: 4 spaces, TabError when mixed",
+   "YAML forbids tabs for indentation",
+   "Makefile recipe lines must start with a tab",
+   "CRLF vs LF line endings and :set ff"
+  ],
+  "1.6": [
+   ":s current line vs :%s every line",
+   "g flag replaces all matches on a line",
+   "c flag confirms each change",
+   "ranges: :3,5s and visual-range :'<,'>s",
+   "alternate delimiters :%s#a#b#g",
+   "\\( \\) capture groups and \\1",
+   "very magic \\v",
+   ":g/pattern/d deletes matching lines",
+   "e flag suppresses no-match errors"
+  ],
+  "1.7": [
+   "vi is often vim.tiny or busybox vi on servers",
+   "compatible mode limits undo to one step",
+   "editing sshd_config safely",
+   "sshd -t tests the config before restart",
+   "sudoedit and visudo instead of editing as root",
+   "keep a backup copy before editing a config"
+  ],
+  "2.1": [
+   "^ means Ctrl and M- means Alt in nano's help bar",
+   "Ctrl+O write out, Ctrl+X exit",
+   "Ctrl+W search, Alt+W next match",
+   "Ctrl+K cut line, Ctrl+U paste",
+   "Ctrl+_ go to line",
+   "nano -l shows line numbers",
+   "Ctrl+\\ search and replace"
+  ],
+  "3.1": [
+   "Ctrl+Shift+P command palette",
+   "Ctrl+P quick open a file",
+   "Ctrl+G go to line",
+   "Ctrl+D add next match to multi-cursor",
+   "Alt+Click adds a cursor",
+   "Ctrl+/ toggles comments",
+   "Ctrl+Shift+K deletes a line",
+   "F2 renames a symbol"
+  ],
+  "3.2": [
+   "Remote-SSH installs VS Code Server on the remote host",
+   "~/.ssh/config Host entries drive Remote-SSH",
+   "extensions run remote-side or local-side",
+   "don't install untrusted extensions on servers",
+   "remote.SSH.localServerDownload",
+   "Workspace Trust and restricted mode"
+  ],
+  "3.3": [
+   ".editorconfig indent_style and indent_size",
+   "trim_trailing_whitespace and insert_final_newline",
+   "editor.formatOnSave",
+   "ruff format and ruff check --fix",
+   "renderWhitespace setting",
+   "files.eol for line endings",
+   "status bar shows Spaces: 4 and LF"
+  ],
+  "3.4": [
+   "Ctrl+` opens the integrated terminal",
+   "Source Control view stages and commits",
+   "inline diff and side-by-side diff",
+   "Timeline view",
+   "GitLens is optional, not required",
+   "terminal inherits the remote environment over Remote-SSH"
+  ]
+ },
+ "resources": [
+  {
+   "name": "Built-in tutorials",
+   "pointer": "vimtutor (or :Tutor in Neovim) for 1.x; nano's Ctrl+G help for 2.1; VS Code Help > Keyboard Shortcuts Reference for 3.x"
+  },
+  {
+   "name": "Built-in help",
+   "pointer": ":help in vim/Neovim (e.g. :help :s for objective {objective})"
+  },
+  {
+   "name": "Your cheat sheet",
+   "pointer": "c3rb3rus-ai/dotfiles nvim cheat sheet"
+  }
+ ],
+ "labs": {
+  "1.1": "Run vimtutor (or :Tutor in Neovim) lessons 1-2 on your desktop.",
+  "1.5": "In your own repos: open a YAML or Python file, :set list, and confirm .editorconfig is doing its job.",
+  "1.7": "On a lab VM, practise sudoedit /etc/ssh/sshd_config, then sudo sshd -t before reloading sshd.",
+  "3.1": "VS Code host lab: open the Keyboard Shortcuts Reference (Ctrl+K Ctrl+R). In a scratch file, rename a variable in 5 places with Ctrl+D, comment a block with Ctrl+/, and jump to a line with Ctrl+G.",
+  "3.2": "VS Code host lab: connect to jsai-sandbox with Remote-SSH, open the Extensions view and note which extensions run on the remote. Confirm the remote's VS Code Server lives in ~/.vscode-server on the sandbox.",
+  "3.3": "VS Code host lab: in cert-quiz, turn on 'Render Whitespace: all', break the indentation in a scratch .py file, save, and watch ruff format fix it. Check the status bar shows Spaces: 4 and LF.",
+  "3.4": "VS Code host lab: make a change in a scratch branch, review it in the Source Control diff view, stage one hunk only, and commit from the integrated terminal."
+ },
+ "terminal_labs": [
+  {
+   "id": "ed-modes",
+   "objective": "1.1",
+   "title": "Modes: normal vs insert",
+   "minutes": 10,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi"
+   ],
+   "intro": "Vim-family editors start in NORMAL mode, where keys are commands. i, a or o switch to INSERT mode, where keys type text; Esc goes back. In normal mode Backspace only moves the cursor left: x deletes the character under the cursor. Open files with $EDITOR (it's set to the editor you picked), for example: $EDITOR ~/drills/typo.txt",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig\nprintf 'Teh quick brown fox\\nthe lazy dog sleeps\\nline three\\nline four\\n' > /home/student/drills/typo.txt\n",
+   "tasks": [
+    {
+     "prompt": "In ~/drills/typo.txt, line 1 says 'Teh'. Fix it to 'The' without retyping the whole word: use x to delete and i to insert. Save and quit with :wq.",
+     "hint": "Put the cursor on the 'e' of Teh, press x (deletes e), move right past the h, press a, type e, press Esc. Or: cursor on 'e', x, then p pastes it after the h.",
+     "check": "head -1 drills/typo.txt | grep -qx 'The quick brown fox'",
+     "explain": "x deletes the character under the cursor; i inserts before it, a appends after it. Esc always returns to normal mode."
+    },
+    {
+     "prompt": "Add ' soundly.' to the END of line 2, so it reads 'the lazy dog sleeps soundly.'",
+     "hint": "On line 2 press A (capital): it jumps to the end of the line in insert mode. Type the text, Esc, :wq",
+     "check": "sed -n 2p drills/typo.txt | grep -qx 'the lazy dog sleeps soundly.'",
+     "explain": "A = append at end of line; I = insert at start of line. Both save you moving the cursor first."
+    },
+    {
+     "prompt": "Open a NEW line below 'line three' containing exactly: inserted with o",
+     "hint": "Cursor on line 3, press o (opens a line below and enters insert mode). O opens one above.",
+     "check": "sed -n 4p drills/typo.txt | grep -qx 'inserted with o' && sed -n 5p drills/typo.txt | grep -qx 'line four'",
+     "explain": "o and O open a new line below or above and put you in insert mode in one keystroke."
+    }
+   ]
+  },
+  {
+   "id": "ed-save",
+   "objective": "1.2",
+   "title": "Save, discard, quit",
+   "minutes": 10,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi"
+   ],
+   "intro": ":w writes, :q quits, :wq does both, :q! quits and throws away unsaved changes. If the editor refuses to quit, you have unsaved changes: decide whether to keep (:wq) or discard (:q!). Open files with $EDITOR (it's set to the editor you picked), for example: $EDITOR ~/drills/typo.txt",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig\nprintf 'status = draft\\n' > /home/student/drills/keep.txt\nseq 1 20 | sed 's/^/important record /' > /home/student/drills/discard.txt; cp /home/student/drills/discard.txt /root/orig/discard.txt\nprintf 'alpha\\nbravo\\ncharlie\\n' > /home/student/drills/notes.txt\n",
+   "tasks": [
+    {
+     "prompt": "Change ~/drills/keep.txt so it reads 'status = saved', then save and quit.",
+     "hint": "Cursor on 'draft', cw (change word), type saved, Esc, :wq",
+     "check": "grep -qx 'status = saved' drills/keep.txt",
+     "explain": ":wq writes the file and quits. ZZ does the same from normal mode."
+    },
+    {
+     "prompt": "Open ~/drills/discard.txt and delete EVERY line (gg then dG). Now get out WITHOUT saving, so the file is unchanged.",
+     "hint": "gg goes to the top, dG deletes to the end. Then :q! (quit, discard changes). Plain :q will refuse.",
+     "check": "cmp -s drills/discard.txt /root/orig/discard.txt && hist 'discard\\.txt'",
+     "explain": ":q! is the emergency exit: nothing you did since the last :w is written. A good habit before risky edits to config files."
+    },
+    {
+     "prompt": "Open ~/drills/notes.txt and write a copy of it to ~/drills/notes.bak from inside the editor, without changing notes.txt.",
+     "hint": ":w ~/drills/notes.bak writes the buffer to a new file name. Then :q",
+     "check": "cmp -s drills/notes.txt drills/notes.bak && grep -qx charlie drills/notes.txt",
+     "explain": ":w NAME writes to another file: a quick backup before you edit a config. :saveas NAME also switches to the new file."
+    }
+   ]
+  },
+  {
+   "id": "ed-move",
+   "objective": "1.3",
+   "title": "Move fast",
+   "minutes": 12,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi"
+   ],
+   "intro": "Don't hold arrow keys. gg = top, G = bottom, :50 or 50G = line 50, /text = search (n = next match), 0 and $ = start and end of line, w and b = next and previous word. :set number shows line numbers. Open files with $EDITOR (it's set to the editor you picked), for example: $EDITOR ~/drills/typo.txt",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig\n( for i in $(seq 1 200); do\n  case $i in 50) echo 'line 50: TODO rotate keys';; 137) echo 'port = 8080';; *) echo \"setting_$i = value\";; esac\ndone; echo 'LAST LINE delete me' ) > /home/student/drills/big.conf\n",
+   "tasks": [
+    {
+     "prompt": "~/drills/big.conf has 201 lines. Somewhere is 'port = 8080'. Change it to 'port = 9090'.",
+     "hint": "/port then Enter jumps to it. $ goes to the end of the line; then cw or r to change the digits.",
+     "check": "grep -qx 'port = 9090' drills/big.conf && ! grep -q 8080 drills/big.conf && [ $(grep -c '^setting_' drills/big.conf) -eq 198 ]",
+     "explain": "/pattern is the fastest way to any line you can describe. n and N repeat the search forward and back."
+    },
+    {
+     "prompt": "Change 'TODO' on line 50 to 'DONE'.",
+     "hint": ":50 (or 50G) jumps to line 50. Then /TODO, cw, DONE, Esc.",
+     "check": "sed -n 50p drills/big.conf | grep -qx 'line 50: DONE rotate keys'",
+     "explain": "Error messages and stack traces give line numbers: :N gets you there instantly."
+    },
+    {
+     "prompt": "Delete the last line of the file ('LAST LINE delete me'). Save.",
+     "hint": "G jumps to the last line, dd deletes it, :wq",
+     "check": "! grep -q 'LAST LINE' drills/big.conf && [ $(wc -l < drills/big.conf) -eq 200 ]",
+     "explain": "G and gg are the two jumps you'll use most: logs grow at the bottom, headers live at the top."
+    }
+   ]
+  },
+  {
+   "id": "ed-edit",
+   "objective": "1.4",
+   "title": "Edit fast: delete, copy, change, repeat",
+   "minutes": 15,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi"
+   ],
+   "intro": "Operators combine with motions: d = delete, y = yank (copy), c = change. dd/yy act on a whole line, p pastes below, u undoes, Ctrl+R redoes, and . repeats your last change. ci\" changes everything inside quotes. Open files with $EDITOR (it's set to the editor you picked), for example: $EDITOR ~/drills/typo.txt",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig\nprintf 'server alpha\\n# BEGIN junk\\njunk 1\\njunk 2\\n# END junk\\nname = \"old-name\"\\nx = 1\\ny = 2\\nz = 3\\nw = 4\\n' > /home/student/drills/edit.conf\n",
+   "tasks": [
+    {
+     "prompt": "In ~/drills/edit.conf, delete the four lines from '# BEGIN junk' to '# END junk' (markers included) in one command.",
+     "hint": "Cursor on '# BEGIN junk', then 4dd deletes 4 lines. Or V to select lines, j j j, then d.",
+     "check": "! grep -q junk drills/edit.conf && grep -qx 'server alpha' drills/edit.conf",
+     "explain": "A count before a command repeats it: 4dd, 3j, 10x."
+    },
+    {
+     "prompt": "Duplicate the line 'server alpha' so it appears twice in a row.",
+     "hint": "Cursor on the line, yy (copy line), p (paste below).",
+     "check": "[ \"$(grep -c '^server alpha$' drills/edit.conf)\" = 2 ] && head -2 drills/edit.conf | uniq | grep -c . | grep -qx 1",
+     "explain": "yy then p is copy-paste for lines. In vim, deleted text is also pasteable: dd then p moves a line."
+    },
+    {
+     "prompt": "Change name = \"old-name\" to name = \"lab-box\" using ci\" (change inside quotes).",
+     "hint": "Put the cursor anywhere on that line inside or before the quotes, type ci\" then lab-box, Esc.",
+     "check": "grep -qx 'name = \"lab-box\"' drills/edit.conf",
+     "explain": "ci\" , ci( and ciw (change inner word) edit text objects without selecting them first."
+    },
+    {
+     "prompt": "Add a semicolon to the end of the four lines x = 1, y = 2, z = 3 and w = 4. Do the first with A; then repeat it with j and . (dot).",
+     "hint": "On 'x = 1': A ; Esc. Then j . j . j .",
+     "check": "for v in 'x = 1;' 'y = 2;' 'z = 3;' 'w = 4;'; do grep -qxF \"$v\" drills/edit.conf || exit 1; done",
+     "explain": "The dot command repeats the last change. Make one edit, then j . j . instead of retyping."
+    }
+   ]
+  },
+  {
+   "id": "ed-ws",
+   "objective": "1.5",
+   "title": "See and fix whitespace",
+   "minutes": 15,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi"
+   ],
+   "intro": "Whitespace you can't see breaks Python, YAML and Makefiles, and makes noisy diffs. :set list shows tabs as ^I and line ends as $ (cat -A does the same in the shell). :%s/\\s\\+$//e strips trailing spaces from every line. :retab converts tabs using the current tabstop. Open files with $EDITOR (it's set to the editor you picked), for example: $EDITOR ~/drills/typo.txt",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig\nprintf 'def greet(name):   \\n    msg = \"hi \" + name  \\n    return msg\\n' > /home/student/drills/app.py\nprintf 'def total(xs):\\n\\ts = 0\\n\\tfor x in xs:\\n\\t\\ts += x\\n\\treturn s\\n' > /home/student/drills/tabs.py\nprintf 'def total(xs):\\n    s = 0\\n    for x in xs:\\n        s += x\\n    return s\\n' > /root/orig/tabs-fixed.py\nprintf 'alpha: 1\\nbravo: 2\\ncharlie:\\t3\\ndelta: 4\\n' > /home/student/drills/mixed.yaml\n",
+   "tasks": [
+    {
+     "prompt": "~/drills/mixed.yaml has a TAB hiding on one line (YAML forbids tabs for indentation, and they confuse parsers elsewhere). Find which line, and write just its line number into ~/answers/tab-line.txt",
+     "hint": "In the shell: cat -A ~/drills/mixed.yaml shows a tab as ^I. Or in the editor: :set list",
+     "check": "[ \"$(ans tab-line.txt)\" = 3 ]",
+     "explain": "cat -A (or :set list) makes invisible characters visible: ^I is a tab, $ marks the real end of a line."
+    },
+    {
+     "prompt": "Remove ALL trailing whitespace from ~/drills/app.py with one substitute command, and change nothing else.",
+     "hint": ":%s/\\s\\+$//e   (% = every line, \\s\\+$ = one or more spaces at the end, e = no error if none). Then :wq",
+     "check": "! grep -q '[[:space:]]$' drills/app.py && grep -qx '    msg = \"hi \" + name' drills/app.py && grep -qx 'def greet(name):' drills/app.py",
+     "explain": "Trailing spaces are invisible but show up as changed lines in git diffs. Editors can strip them on save (.editorconfig trim_trailing_whitespace)."
+    },
+    {
+     "prompt": "~/drills/tabs.py is indented with tabs. Python's style guide says 4 spaces. Convert it so every tab becomes 4 spaces.",
+     "hint": ":set expandtab tabstop=4 shiftwidth=4  then  :retab  then :wq. (expandtab makes new indents spaces too.)",
+     "check": "cmp -s drills/tabs.py /root/orig/tabs-fixed.py",
+     "explain": "Python 3 refuses to run a file that mixes tabs and spaces inconsistently (TabError). Pick spaces, and let the editor insert them."
+    }
+   ]
+  },
+  {
+   "id": "ed-sub",
+   "objective": "1.6",
+   "title": "Search and replace",
+   "minutes": 15,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi"
+   ],
+   "intro": ":s/old/new/ replaces on the current line; :%s/old/new/g on every line. A different delimiter avoids escaping slashes: :%s#http://#https://#g. Add c to confirm each change (y/n). A range like :3,5s/.../ limits it to lines 3-5. \\( \\) capture text that \\1 and \\2 put back. Open files with $EDITOR (it's set to the editor you picked), for example: $EDITOR ~/drills/typo.txt",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig\nprintf 'api = http://api.example.lan\\nauth = http://auth.example.lan\\ndocs = http://docs.example.lan\\n' > /home/student/drills/urls.ini\nprintf 'dev-web-1\\ndev-web-2\\ndev-db-1\\ndev-web-3\\ndev-db-2\\ndev-cache-1\\n' > /home/student/drills/hosts.txt\nprintf 'Lovelace, Ada\\nHopper, Grace\\nTuring, Alan\\n' > /home/student/drills/names.txt\n",
+   "tasks": [
+    {
+     "prompt": "In ~/drills/urls.ini change every http:// to https:// in one command.",
+     "hint": ":%s#http://#https://#g   then :wq",
+     "check": "! grep -q 'http://' drills/urls.ini && [ $(grep -c 'https://' drills/urls.ini) -eq 3 ]",
+     "explain": "Using # as the delimiter means the slashes in URLs and paths don't need escaping."
+    },
+    {
+     "prompt": "In ~/drills/hosts.txt, only the two DATABASE hosts (dev-db-1, dev-db-2) move to production: rename them prod-db-1 and prod-db-2. Leave every other dev- host alone.",
+     "hint": "Either confirm each match: :%s/dev-/prod-/gc and answer y only on the db lines; or target them: :%s/dev-db/prod-db/g",
+     "check": "printf 'dev-web-1\\ndev-web-2\\nprod-db-1\\ndev-web-3\\nprod-db-2\\ndev-cache-1\\n' | cmp -s - drills/hosts.txt",
+     "explain": "The c flag asks before each change: the safe way to run a broad replace on a config you can't afford to break."
+    },
+    {
+     "prompt": "~/drills/names.txt lists 'Last, First'. Rewrite every line as 'First Last' with ONE substitute using capture groups.",
+     "hint": ":%s/\\(\\w\\+\\), \\(\\w\\+\\)/\\2 \\1/   (in nvim or vim you can also use very-magic: :%s/\\v(\\w+), (\\w+)/\\2 \\1/)",
+     "check": "printf 'Ada Lovelace\\nGrace Hopper\\nAlan Turing\\n' | cmp -s - drills/names.txt",
+     "explain": "Capture groups reorder text in one pass. The same idea works in sed -E 's/(\\w+), (\\w+)/\\2 \\1/'."
+    }
+   ]
+  },
+  {
+   "id": "ed-vi-rescue",
+   "objective": "1.7",
+   "title": "Rescue edit with plain vi",
+   "minutes": 10,
+   "editors": [
+    "vi"
+   ],
+   "intro": "On a minimal server or container, 'vi' is often a stripped-down build (Ubuntu's vim.tiny, or busybox vi): no syntax colors, limited undo, sometimes no arrow keys in insert mode. The core commands still work. This lab uses that minimal vi on purpose. Open files with $EDITOR (it's set to the editor you picked), for example: $EDITOR ~/drills/typo.txt",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig\nprintf '# sshd_config (lab copy)\\nPort 22\\nPermitRootLogin yes\\nPasswordAuthentication yes\\nX11Forwarding yes\\n' > /home/student/drills/sshd_config\n",
+   "tasks": [
+    {
+     "prompt": "Harden ~/drills/sshd_config: set PermitRootLogin to no and PasswordAuthentication to no. Leave the other lines as they are.",
+     "hint": "/PermitRootLogin, then $ (end of line), cw no Esc. n won't help here: search again with /PasswordAuthentication. :wq",
+     "check": "grep -qx 'PermitRootLogin no' drills/sshd_config && grep -qx 'PasswordAuthentication no' drills/sshd_config && grep -qx 'Port 22' drills/sshd_config && [ $(wc -l < drills/sshd_config) -eq 5 ]",
+     "explain": "These are the two sshd settings attackers care most about. On a real server, run sshd -t to test the config before restarting sshd."
+    },
+    {
+     "prompt": "Turn off X11 forwarding too (X11Forwarding no), but this time use a substitute command on that line only.",
+     "hint": "/X11 to get there, then :s/yes/no/   (no % = current line only). :wq",
+     "check": "grep -qx 'X11Forwarding no' drills/sshd_config && grep -qx 'Port 22' drills/sshd_config",
+     "explain": ":s without % changes only the current line: a narrow, safe edit."
+    }
+   ]
+  },
+  {
+   "id": "ed-nano",
+   "objective": "2.1",
+   "title": "nano essentials",
+   "minutes": 8,
+   "editors": [
+    "nano"
+   ],
+   "intro": "nano shows its shortcuts at the bottom: ^ means Ctrl and M- means Alt. Ctrl+O writes (then Enter to confirm the name), Ctrl+X exits, Ctrl+W searches, Ctrl+K cuts a line, Ctrl+U pastes it. Open files with $EDITOR (it's set to the editor you picked), for example: $EDITOR ~/drills/typo.txt",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig\nprintf 'hostname = old-box\\ntimezone = UTC\\ndelete this line\\nlog_level = info\\n' > /home/student/drills/settings.conf\n",
+   "tasks": [
+    {
+     "prompt": "In ~/drills/settings.conf change hostname to 'lab-box', save with Ctrl+O and exit with Ctrl+X.",
+     "hint": "Arrow to the value, Backspace it out, type lab-box. Ctrl+O, Enter, Ctrl+X.",
+     "check": "grep -qx 'hostname = lab-box' drills/settings.conf",
+     "explain": "nano is modeless: you type straight away. Ctrl+O then Enter saves under the same name."
+    },
+    {
+     "prompt": "Remove the line 'delete this line' with Ctrl+K, and change log_level to debug (Ctrl+W finds it). Save and exit.",
+     "hint": "Put the cursor on the line, Ctrl+K cuts it. Ctrl+W log_level Enter jumps there.",
+     "check": "! grep -q 'delete this line' drills/settings.conf && grep -qx 'log_level = debug' drills/settings.conf && [ $(wc -l < drills/settings.conf) -eq 3 ]",
+     "explain": "Ctrl+K cuts whole lines (press it repeatedly to cut several) and Ctrl+U pastes them back, which also moves lines."
+    }
+   ]
+  }
+ ]
+}
