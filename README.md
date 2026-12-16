@@ -39,7 +39,7 @@ flowchart LR
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt ruff
+pip install -r requirements-dev.txt ruff==0.16.9   # same ruff as CI
 python3 -m pytest          # 108 tests, about 5 seconds
 ruff check .
 ln -sf ../../scripts/pre-commit .git/hooks/pre-commit   # run the same checks before each commit
