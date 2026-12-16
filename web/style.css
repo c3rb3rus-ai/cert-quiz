@@ -186,3 +186,12 @@ kbd { font: .8rem var(--mono); border: 1px solid var(--line); border-radius: 4px
   .clock { font-size: .95rem; padding: 2px 8px; }
   .keybar .btn.tiny { padding: 6px 8px; min-width: 34px; }
 }
+
+/* type-the-command items */
+.cmdline { display: flex; align-items: center; gap: 8px; background: #0d1014; border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 12px; }
+.cmdline .prompt { color: #ff8a00; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.cmdline input.cmd { flex: 1; background: transparent; border: 0; color: #e6e6e6; outline: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; }
+
+details.practice { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }

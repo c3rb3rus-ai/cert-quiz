@@ -73,7 +73,7 @@ policy or a hostname added without an Access app, still ends in a 403 at layer 3
 
 ## Checks on every push
 
-CI (`.github/workflows/ci.yml`) runs pytest (58 tests, including the Access fail-closed
+CI (`.github/workflows/ci.yml`) runs pytest (100 tests, including the Access fail-closed
 matrix and the request-gate tests), ruff with the bandit security rules, and a gitleaks
 scan of the full git history. Actions are pinned by commit SHA, and the gitleaks download
 is checksum-verified.
@@ -86,6 +86,14 @@ is checksum-verified.
 | A non-numeric `Content-Length` crashed the request handler. | Low | Fixed, same test. |
 | Model and Access-keys URLs accepted `file:` and other schemes. | Low (config is trusted) | Fixed 2026-12-12 (`tests/test_urls.py`). |
 | A history record with a bad timestamp counted as fresh forever. | Integrity, not security | Fixed 2026-12-12. |
+
+## Review notes, 2026-12-16 (v1.6 additions)
+
+| Change | Risk considered | Control |
+|---|---|---|
+| Lab editor picker | The editor name comes from the browser and ends up on a container command line. | Fixed allowlist (`nvim`, `vim`, `vi`, `nano`), checked again against the lab's own list; anything else refused (`tests/test_editors.py`). |
+| Type-the-command items | Free text from the user and from the Writer model. | Capped at 300 characters, never executed, only compared as strings, shown with `textContent` only. |
+| Outside practice exam log | New file in the data folder. | Validated values, written mode 600 like the history file. |
 
 ## Reporting a problem
 

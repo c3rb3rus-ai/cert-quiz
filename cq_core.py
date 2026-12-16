@@ -19,7 +19,7 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 DEFAULT_PACK = "sy0-701"
 ROOT = Path(__file__).resolve().parent
 PACKS_DIR = ROOT / "packs"
@@ -227,13 +227,22 @@ def extract_json(text: str) -> dict:
 
 # --------------------------------------------------------------------------
 # Items. Types: mcq (one answer), multi (choose k), order (sequence),
-# match (left item -> right option), table (row -> column).
-# Canonical response: int for mcq, list[int] for the rest.
+# match (left item -> right option), table (row -> column), command (typed command; packs
+# opt in with "item_types": ["command"]).
+# Canonical response: int for mcq, str for command, list[int] for the rest.
 # --------------------------------------------------------------------------
 PBQ_TYPES = ["multi", "order", "match", "table"]
 PBQ_WEIGHTS = [0.3, 0.25, 0.25, 0.2]
 TYPE_NAMES = {"mcq": "Multiple choice", "multi": "Multiple response", "order": "Ordering",
-              "match": "Matching", "table": "Table"}
+              "match": "Matching", "table": "Table", "command": "Type the command"}
+COMMAND_MAX = 300           # characters in a typed command answer
+COMMAND_SHARE = 0.3         # share of non-PBQ items that are command items, in packs that opt in
+
+
+def norm_command(text: str) -> str:
+    """Whitespace-insensitive, case-sensitive form of a typed command ('$ ' prompt dropped)."""
+    s = " ".join(str(text).split())
+    return s[2:] if s.startswith("$ ") else s
 
 
 def qtype(q: dict) -> str:
@@ -241,6 +250,8 @@ def qtype(q: dict) -> str:
 
 
 def answer_letters(q: dict, ans) -> str:
+    if qtype(q) == "command":
+        return str(ans)
     if qtype(q) == "mcq":
         return LETTERS[ans] if isinstance(ans, int) else "?"
     return ",".join(LETTERS[i] if i >= 0 else "-" for i in ans)
@@ -248,6 +259,8 @@ def answer_letters(q: dict, ans) -> str:
 
 def instructions(q: dict) -> str:
     t = qtype(q)
+    if t == "command":
+        return "Type the command, exactly as you would run it"
     if t == "mcq":
         return "Answer with one letter, e.g. B"
     if t == "multi":
@@ -282,6 +295,13 @@ def parse_response(q: dict, text, partial: bool = False) -> object:
     partial=True (exam simulation): a PBQ may be left partly done and still earn partial credit;
     unfilled match/table slots are None from the browser and stored as -1."""
     t = qtype(q)
+    if t == "command":
+        if not isinstance(text, str):
+            raise ValueError("a typed command")
+        s = norm_command(text)
+        if not s or len(s) > COMMAND_MAX:
+            raise ValueError(f"a command of 1-{COMMAND_MAX} characters")
+        return s
     if isinstance(text, list):
         if partial and t in ("match", "table"):
             if all(x is None for x in text):
@@ -323,6 +343,9 @@ def score_item(q: dict, resp) -> float:
     if resp is None:
         return 0.0
     t, ans = qtype(q), q["answer"]
+    if t == "command":
+        ok = {norm_command(a) for a in [ans, *q.get("accept", [])]}
+        return 1.0 if norm_command(resp) in ok else 0.0
     if t == "mcq":
         return 1.0 if resp == ans else 0.0
     if t == "multi":
@@ -392,6 +415,13 @@ Only use sequences with one defensible order (processes, phases, order of volati
  "distractors": ["<plausible unused option>", ... 0 to 2 ...],
  "exam_tip": "..."}
 Each left item has exactly one correct right option; right options are all different.""",
+    "command": """{"concept": "...", "question": "<a task, e.g. 'Which command shows every listening TCP port with its process?'>",
+ "answer": "<the single most standard command that does it>",
+ "accept": ["<other equally correct forms, e.g. reordered or long options>", ... 0 to 5 ...],
+ "explanation": "<what each part does>", "exam_tip": "..."}
+The answer must be one command line that really works as written on a current Linux system (or an exact
+editor command like :wq). Put every common correct variant in "accept"; a correct answer missing from
+the list will be marked wrong.""",
     "table": """{"concept": "...", "question": "<scenario + instruction, e.g. a firewall policy and 'Mark each rule Allow or Deny.'>",
  "columns": ["<choice 1>", "<choice 2>", ... 2 to 4 short column labels ...],
  "rows": [{"text": "<row, e.g. a rule, log line or control>", "answer": "<one of the column labels>", "why": "..."}, ... 4 to 6 rows ...],
@@ -401,7 +431,7 @@ Every row has exactly one correct column given the scenario.""",
 
 
 def gen_system(kind: str) -> str:
-    what = "multiple-choice question" if kind == "mcq" else f"performance-based ({TYPE_NAMES[kind].lower()}) item"
+    what = ("multiple-choice question" if kind == "mcq" else "type-the-command item" if kind == "command" else f"performance-based ({TYPE_NAMES[kind].lower()}) item")
     return f"""You write practice items for the {PACK['name']} exam. Write one {what}.
 Rules:
 - {PACK.get('style', 'Everything must be clearly defensible from official exam material.')}
@@ -418,7 +448,7 @@ def verify_system() -> str:
 Answer the item yourself using the official exam definitions, in the answer format given.
 Then judge whether it is fair: exactly one defensible answer, no factual errors.
 Reply with ONLY a JSON object:
-{{"answer": "<letters as instructed, e.g. B or A,C or C,A,D,B>", "confidence": "<high|medium|low>",
+{{"answer": "<in the format instructed: letters such as B, A,C or C,A,D,B, or the exact command for a type-the-command item>", "confidence": "<high|medium|low>",
  "flawed": <true|false>, "issue": "<empty, or one sentence on what is wrong>"}}"""
 
 
@@ -427,7 +457,17 @@ def _build_item(kind: str, raw: dict) -> dict:
          "exam_tip": raw.get("exam_tip", "")}
     if not q["question"]:
         raise ValueError("empty question")
-    if kind == "mcq":
+    if kind == "command":
+        ans = norm_command(raw["answer"])
+        acc = raw.get("accept", [])
+        if not isinstance(acc, list):
+            raise TypeError("accept must be a list")
+        if not ans or len(ans) > COMMAND_MAX:
+            raise ValueError(f"command answer must be 1-{COMMAND_MAX} characters")
+        q["answer"] = ans
+        q["accept"] = [a for a in (norm_command(x) for x in acc[:6]) if a and len(a) <= COMMAND_MAX and a != ans]
+        q["explanation"] = raw.get("explanation", "")
+    elif kind == "mcq":
         opts, ans = raw["options"], int(raw["answer"])
         if len(opts) != 4 or not 0 <= ans <= 3 or any(not str(o.get("text", "")).strip() for o in opts):
             raise ValueError("need 4 options and answer 0-3")
@@ -539,6 +579,12 @@ def explanation(q: dict) -> list[str]:
         key = [q["answer"]] if t == "mcq" else q["answer"]
         for i, o in enumerate(q["options"]):
             out.append(f"{'*' if i in key else ' '}{LETTERS[i]}: {o.get('why', '')}")
+    elif t == "command":
+        out.append("Answer: " + q["answer"])
+        if q.get("accept"):
+            out.append("Also accepted: " + " | ".join(q["accept"]))
+        if q.get("explanation"):
+            out.append(q["explanation"])
     elif t == "order":
         out.append("Correct order: " + " -> ".join(q["items"][i] for i in q["answer"]))
         if q.get("explanation"):
@@ -709,7 +755,9 @@ def pick_topic(obj: str, mode: str, tstate: dict) -> str:
 
 def plan_types(n: int, pbq: int, pbq_first: bool) -> list[str]:
     pbq = max(0, min(pbq, n))
-    kinds = random.choices(PBQ_TYPES, weights=PBQ_WEIGHTS, k=pbq) + ["mcq"] * (n - pbq)
+    plain = ["command" if "command" in PACK.get("item_types", []) and random.random() < COMMAND_SHARE else "mcq"
+             for _ in range(n - pbq)]
+    kinds = random.choices(PBQ_TYPES, weights=PBQ_WEIGHTS, k=pbq) + plain
     if not pbq_first:
         random.shuffle(kinds)
     return kinds
@@ -1308,12 +1356,51 @@ def estimate(r: dict, snaps: list[dict], settings: dict) -> dict:
     return out
 
 
+# --------------------------------------------------------------------------
+# Outside practice exams (MeasureUp and similar), logged by hand. Shown next to
+# readiness as a second opinion; they don't change the readiness math.
+# --------------------------------------------------------------------------
+def _practice_path() -> Path:
+    return data_dir() / "practice-exams.jsonl"
+
+
+def log_practice_exam(source: str, percent, questions: int | None = None, date: str | None = None) -> dict:
+    source = str(source).strip()
+    if not 1 <= len(source) <= 40:
+        raise ValueError("source must be 1-40 characters, e.g. MeasureUp")
+    pct = float(percent)
+    if not 0 <= pct <= 100:
+        raise ValueError("score must be a percentage from 0 to 100")
+    if questions is not None and not 1 <= int(questions) <= 500:
+        raise ValueError("questions must be 1-500")
+    day = dt.date.fromisoformat(date).isoformat() if date else dt.date.today().isoformat()
+    rec = {"ts": now_iso(), "date": day, "source": source, "percent": round(pct, 1),
+           "questions": int(questions) if questions is not None else None}
+    p = _practice_path()
+    old = p.read_text() if p.exists() else ""
+    _write_private(p, old + json.dumps(rec) + "\n")
+    return rec
+
+
+def load_practice_exams() -> list[dict]:
+    p = _practice_path()
+    out = []
+    if p.exists():
+        for line in p.read_text().splitlines():
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return out
+
+
 def readiness_report() -> dict:
     hist = load_history()
     r = readiness(hist)
     settings = load_settings()
     r["estimate"] = estimate(r, load_snapshots(), settings)
     r["settings"] = settings
+    r["practice_exams"] = load_practice_exams()[-10:]
     if settings["exam_date"]:
         left = (dt.date.fromisoformat(settings["exam_date"]) - dt.date.today()).days
         r["exam_days_left"] = left
@@ -1496,7 +1583,7 @@ def guide_markdown(g: dict, r: dict | None = None) -> str:
         if o["read"]:
             L += ["Read: " + " | ".join(o["read"]), ""]
         if o["lab"]:
-            L += ["Hands-on: " + o["lab"], ""]
+            L += ["Host lab (your own machine): " + o["lab"], ""]
         n = o.get("notes")
         if n:
             ok = n["check"]["accurate"]

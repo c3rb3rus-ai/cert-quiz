@@ -115,6 +115,20 @@ function isTyping(e) { return /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)
 function widget(item, onChange) {
   const change = () => { if (onChange) onChange(); };
   const t = item.type;
+  if (t === "command") {
+    const input = h("input", { type: "text", class: "cmd", autocomplete: "off", autocapitalize: "off",
+      spellcheck: "false", maxlength: "300", placeholder: "type the command", "aria-label": "Your command" });
+    input.addEventListener("change", change);   // fires on Enter or leaving the box, not every keystroke
+    const el = h("div", {}, h("div", { class: "cmdline" }, h("span", { class: "prompt", text: "$" }), input),
+      h("p", { class: "small muted", text: "Type it exactly as you'd run it. Spacing doesn't matter; case and quotes do." }));
+    setTimeout(() => input.focus(), 0);
+    return {
+      el,
+      get() { const v = input.value.trim(); return v ? v : null; },
+      set(resp) { if (typeof resp === "string") input.value = resp; },
+      input,
+    };
+  }
   if (t === "mcq" || t === "multi") {
     const multi = t === "multi";
     const name = "opt" + Math.random().toString(36).slice(2);
@@ -361,7 +375,7 @@ async function nextItem() {
   const resultBox = h("div");
   const send = async resp => {
     if (resp === null) {
-      toast(item.type === "multi" ? `Choose exactly ${item.choose}.` : "Answer every part first.");
+      toast(item.type === "multi" ? `Choose exactly ${item.choose}.` : item.type === "command" ? "Type a command first." : "Answer every part first.");
       return;
     }
     submit.disabled = skip.disabled = true;
@@ -374,6 +388,7 @@ async function nextItem() {
   };
   submit.addEventListener("click", () => send(w.get()));
   skip.addEventListener("click", () => send(undefined));
+  if (w.input) w.input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); send(w.get()); } });
   keyHandler = e => {
     if (isTyping(e) || submit.disabled) return;
     if (e.key === "Enter") { e.preventDefault(); send(w.get()); }
@@ -695,6 +710,21 @@ function readinessCard(r) {
     try { const nr = await api("POST", "/api/settings", { daily_minutes: +minutes.value, exam_date: date.value || null });
       card.replaceWith(readinessCard(nr)); } catch (err) { toast(err.message); }
   });
+  const src = h("input", { type: "text", id: "px-src", value: "MeasureUp", maxlength: "40" });
+  const pct = num("px-pct", "", 0, 100), qs = num("px-q", "", 1, 500);
+  const logBtn = h("button", { class: "btn", type: "button", text: "Log score" });
+  logBtn.addEventListener("click", async () => {
+    if (pct.value === "") { toast("Enter the score as a percentage."); return; }
+    try { const nr = await api("POST", "/api/practice", { source: src.value, percent: +pct.value, questions: qs.value === "" ? null : +qs.value });
+      card.replaceWith(readinessCard(nr)); toast("Practice exam logged."); } catch (err) { toast(err.message); }
+  });
+  const px = r.practice_exams || [];
+  const practice = h("details", { class: "practice", open: px.length > 0 },
+    h("summary", { text: `Outside practice exams (${px.length})` }),
+    px.length ? h("ul", {}, px.slice().reverse().map(x => h("li", { text: `${x.date} · ${x.source} · ${x.percent}%` + (x.questions ? ` · ${x.questions} questions` : "") }))) :
+      h("p", { class: "small muted", text: "None logged yet. Log MeasureUp or other human-written practice exams here as a second opinion; they don't change the readiness score." }),
+    h("div", { class: "grid2" }, field("Source", src), field("Score %", pct), field("Questions (optional)", qs)),
+    logBtn);
   const estText = r.ready ? "Every domain is at the target. Confirm with a human-written timed practice exam."
     : e.days_low ? `Estimated ${e.days_low}–${e.days_high} days to ready at ${e.daily_minutes} min/day (${e.basis} rate, ${e.confidence} confidence).`
     : "No time estimate yet.";
@@ -717,7 +747,8 @@ function readinessCard(r) {
     h("p", {}, h("b", { text: "Next: " }), r.next_step),
     h("details", {}, h("summary", { class: "small", text: "Change daily minutes / exam date" }),
       h("div", { class: "grid2", style: "margin-top:8px" }, field("Study minutes per day", minutes), field("Exam date", date)),
-      h("div", { class: "row", style: "margin-top:8px" }, save)));
+      h("div", { class: "row", style: "margin-top:8px" }, save)),
+    practice);
   return card;
 }
 
@@ -751,10 +782,10 @@ function guideItem(o, idx) {
     h("p", { class: "small muted", text: `${o.domain_name} · ${o.answered} answered · ${o.unseen_topics}/${o.total_topics} topics not seen yet` }),
     o.weak_topics.length ? h("p", {}, h("b", { text: "Weak topics: " }), o.weak_topics.join("; ")) : null,
     o.read.length ? h("div", {}, h("b", { text: "Read" }), h("ul", {}, o.read.map(x => h("li", { text: x })))) : null,
-    o.terminal_labs && o.terminal_labs.length ? h("div", {}, h("b", { text: "Terminal labs (auto-checked)" }),
+    o.terminal_labs && o.terminal_labs.length ? h("div", {}, h("b", { text: "Sandbox labs (auto-checked, in a container)" }),
       h("div", { class: "row" }, o.terminal_labs.map(l => h("button", { class: "btn" + (l.done ? "" : " primary"), type: "button",
         text: `${l.done ? "✓ " : ""}${l.title}`, onclick: () => startLab(l.id) })))) : null,
-    o.lab ? h("div", {}, h("b", { text: "Hands-on (your own machines)" }), h("p", { text: o.lab })) : null,
+    o.lab ? h("div", {}, h("b", { text: "Host lab (on your own machine, not auto-checked)" }), h("p", { text: o.lab })) : null,
     notesBox,
     o.misses.length ? h("div", {}, h("b", { text: `Your misses (${o.misses.length})` }),
       o.misses.map(x => h("details", { class: "card", style: "background:var(--panel2)" },
@@ -978,13 +1009,18 @@ async function refreshInfo() {
   } catch (e) { toast(e.message); }
 }
 
+// Opening a new #t= link in a tab that's already open only changes the hash; reload so it's used.
+window.addEventListener("hashchange", () => { if (/t=/.test(location.hash)) location.reload(); });
+
 async function boot() {
   const m = location.hash.match(/t=([A-Za-z0-9_-]+)/);
   if (m) { TOKEN = m[1]; store("cq-token", TOKEN); history.replaceState(null, "", location.pathname); }
   else TOKEN = store("cq-token") || "";
   if (!TOKEN) {
     show(h("div", { class: "card result wrong" }, h("h3", { text: "Missing session token" }),
-      "Open the exact link that cert-quiz printed in the terminal (it ends in #t=…)."));
+      h("p", { text: "This browser hasn't saved the quiz's session token yet (or its site data was cleared)." }),
+      h("p", { text: "Open the full link that ends in #t=… once. It's in your password manager " +
+        "(or printed by cert-quiz in the terminal). After that, the plain address works in this browser." })));
     return;
   }
   try { INFO = await api("GET", "/api/info"); }

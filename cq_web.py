@@ -422,6 +422,15 @@ class App:
             raise ApiError(str(e))
         return core.readiness_report()
 
+    def practice_log(self, b):
+        q = b.get("questions")
+        try:
+            core.log_practice_exam(str(b.get("source", "")), b.get("percent"),
+                                   questions=int(q) if q not in (None, "") else None)
+        except (ValueError, TypeError) as e:
+            raise ApiError(str(e))
+        return core.readiness_report()
+
     def exam_close(self, _):
         with self.lock:
             if self.exam and not self.exam.report:
@@ -471,7 +480,7 @@ ROUTES = {
     ("POST", "/api/exam/answer"): "exam_answer", ("POST", "/api/exam/flag"): "exam_flag",
     ("POST", "/api/exam/submit"): "exam_submit", ("POST", "/api/exam/close"): "exam_close",
     ("GET", "/api/readiness"): "readiness", ("GET", "/api/guide"): "guide",
-    ("POST", "/api/guide/notes"): "guide_notes", ("POST", "/api/settings"): "settings",
+    ("POST", "/api/guide/notes"): "guide_notes", ("POST", "/api/settings"): "settings", ("POST", "/api/practice"): "practice_log",
     ("POST", "/api/pack"): "switch_pack", ("GET", "/api/labs"): "labs",
     ("POST", "/api/lab/start"): "lab_start", ("POST", "/api/lab/out"): "lab_out",
     ("POST", "/api/lab/in"): "lab_in", ("POST", "/api/lab/resize"): "lab_resize",

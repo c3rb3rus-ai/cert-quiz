@@ -13,6 +13,7 @@ Settled 2026-12-07 (glossary round 1).
 - **Objective**: a numbered goal inside a domain (for example, 1.4). Mastery is tracked per objective.
 - **Topic**: one testable fact or skill listed under an objective. The Writer draws items from topics.
 - **Item**: one generated, checked question: multiple choice, multi-select or PBQ. "Question" is fine in the UI; code and tests say item.
+- **Command item**: an item answered by typing a command (packs opt in with `item_types`). Graded against an accepted list after normalizing spaces; case and quotes count.
 - **PBQ**: performance-based item (ordering, matching, table, multi-part). It can earn partial credit.
 - **Study guide**: the per-objective notes, resources and labs shown in the Study guide tab or with `--guide`.
 
@@ -45,4 +46,5 @@ Settled 2026-12-07 (glossary round 1).
 
 - **Session**: one run of N items in one mode (adaptive, weak, review, domain).
 - **Mock exam**: a saved, full-length, non-adaptive exam you can retake (`--prepare-exam`, `--exam-sim`).
+- **Outside practice exam**: a score from a human-written practice exam (for example MeasureUp), logged by hand. Shown next to Readiness; never changes it.
 - **Review queue**: items due again under spaced review (1, 3 and 7 days).

@@ -328,6 +328,9 @@ def print_readiness(r: dict) -> None:
     if "exam_days_left" in r:
         print(f"Exam {r['settings']['exam_date']} is {r['exam_days_left']} day(s) away: {r['exam_verdict']}.")
     print(f"Practice so far: {r['graded']} graded items, about {r['practice_minutes']} minutes.")
+    for x in r.get("practice_exams", [])[-5:]:
+        print(f"Outside practice exam: {x['date']} {x['source']} {x['percent']}%"
+              + (f" ({x['questions']} questions)" if x.get("questions") else ""))
     print(f"Next: {r['next_step']}")
     print("Change inputs: --daily-minutes N, --exam-date YYYY-MM-DD.")
 
@@ -358,10 +361,10 @@ def print_guide(g: dict, top: int = 6) -> None:
         for x in o["read"]:
             print(wrap("Read: " + x, "  "))
         for tl in o.get("terminal_labs", []):
-            print(wrap(f"Terminal lab: cert-quiz --lab {tl['id']}  ({tl['title']}"
+            print(wrap(f"Sandbox lab: cert-quiz --lab {tl['id']}  ({tl['title']}"
                        + (f", done x{tl['done']})" if tl["done"] else ")"), "  "))
         if o["lab"]:
-            print(wrap("Hands-on: " + o["lab"], "  "))
+            print(wrap("Host lab (your own machine): " + o["lab"], "  "))
         n = o.get("notes")
         if n:
             ok = n["check"]["accurate"]
@@ -447,6 +450,9 @@ def main() -> None:
                    help="merge another machine's history.jsonl for this pack into this one")
     p.add_argument("--stats", action="store_true")
     p.add_argument("--readiness", action="store_true", help="readiness score and time-to-ready estimate")
+    p.add_argument("--log-practice", nargs=2, metavar=("SOURCE", "PERCENT"),
+                   help="log an outside practice exam score, e.g. --log-practice MeasureUp 82")
+    p.add_argument("--questions", type=int, help="with --log-practice: how many questions it had")
     p.add_argument("--guide", action="store_true", help="adaptive study guide from your results")
     p.add_argument("--guide-out", metavar="FILE", help="write the full study guide as Markdown")
     p.add_argument("--notes", type=int, metavar="N", help="write checked notes for the top N guide objectives")
@@ -481,6 +487,13 @@ def main() -> None:
             return
     if args.stats:
         print_stats()
+        return
+    if args.log_practice:
+        try:
+            rec = core.log_practice_exam(args.log_practice[0], args.log_practice[1], questions=args.questions)
+        except (ValueError, TypeError) as e:
+            sys.exit(f"Not logged: {e}")
+        print(f"Logged {rec['source']} {rec['percent']}% on {rec['date']}.")
         return
     if args.readiness:
         print_readiness(core.readiness_report())

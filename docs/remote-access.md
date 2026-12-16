@@ -56,17 +56,23 @@ As a service the token is never printed; it is in `~/.local/share/cert-quiz/web-
 Zero Trust dashboard:
 
 1. Settings: note the **team name** (`<team>.cloudflareaccess.com`).
-2. Integrations / Authentication: enable **One-time PIN**.
+2. Integrations / Authentication: enable **One-time PIN** and use it as the only login method.
+   The option named "Cloudflare" is a *Cloudflare account* login, not an email code: don't pick it.
 3. Access > Applications > Add > **Self-hosted**: hostname `quiz.<your-domain>`, session 24 h,
    policy **Allow**, include **Emails** = your address only. Save.
-4. Open the application and copy its **Application Audience (AUD) tag**.
+4. Open the application and copy its **Application Audience (AUD) tag** (under Additional settings,
+   not in the audit log). Recommended cookie settings there: HttpOnly on, SameSite Lax, binding cookie off.
 
 ## 3. Tunnel
 
-1. Networks > Tunnels > Create tunnel (Cloudflared). Copy the token from the install command
-   shown, but do **not** run that command (it puts the token on a command line and in a unit file).
-2. Add the route: hostname `quiz.<your-domain>` → service `http://127.0.0.1:8765`.
-3. On the server, install `cloudflared` from Cloudflare's apt repository, then:
+1. Networking > Tunnels > Create tunnel (Cloudflared). Copy only the `eyJ...` token from the install
+   command shown, but do **not** run that command (it puts the token on a command line and in a unit file).
+   Save the token in your password manager.
+2. On the server, install `cloudflared` from Cloudflare's apt repository (pkg.cloudflare.com; the key file
+   is `cloudflare-main.gpg`), then run the block below. The dashboard keeps **Next** locked until this
+   connector has connected once.
+3. Add a **published application** route (not a private hostname): subdomain `quiz`, your domain,
+   service type HTTP, URL `127.0.0.1:8765`. Turn on Access JWT validation for the route.
 
 ```bash
 sudo install -d -m 700 /etc/cloudflared
@@ -94,5 +100,26 @@ CERT_QUIZ_ACCESS_EMAIL=<your address>
 - `curl -s -o /dev/null -w '%{http_code}\n' -H 'Cf-Ray: x' http://127.0.0.1:8765/api/info` on the
   server prints `403` (Cloudflare header without a valid token).
 - Temporarily disable the Access app's policy: the quiz returns 403, not the page.
+
+## After a BIOS or firmware update
+
+A firmware update can reset the TPM. Every credential sealed with `systemd-creds` then fails to
+decrypt (`status=243/CREDENTIALS`, "TPM integrity check failed ... Object is remote") and both
+services stop. That fails closed, but silently. Re-seal each credential from your password manager:
+
+```bash
+cd ~/.config/cert-quiz && mv x3-key.cred x3-key.cred.bak && mv desktop-key.cred desktop-key.cred.bak
+read -rs K && printf %s "$K" | systemd-creds encrypt --user --name=x3-key - x3-key.cred && unset K
+read -rs K && printf %s "$K" | systemd-creds encrypt --user --name=desktop-key - desktop-key.cred && unset K
+sudo mv /etc/cloudflared/cert-quiz-tunnel.cred /etc/cloudflared/cert-quiz-tunnel.cred.bak
+read -rs T && printf %s "$T" | sudo systemd-creds encrypt --name=tunnel-token - /etc/cloudflared/cert-quiz-tunnel.cred && unset T
+systemctl --user restart cert-quiz-web && sudo systemctl restart cloudflared-cert-quiz
+```
+
+## Each new browser
+
+The browser stores the session token after you open the full `#t=` link once. A new browser or
+profile, or one whose site data was cleared, shows "Missing session token": open the full link
+from your password manager again and bookmark it.
 
 Turn it all off: `sudo systemctl disable --now cloudflared-cert-quiz`.

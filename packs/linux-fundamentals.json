@@ -14,6 +14,9 @@
   ],
   "passing": 80
  },
+ "item_types": [
+  "command"
+ ],
  "domains": {
   "1": {
    "name": "Files and the Filesystem",
@@ -265,11 +268,11 @@
   "2.2": "Session 4: read /etc/passwd and /etc/shadow on the desktop; create and remove a throwaway user.",
   "2.3": "Session 5: save a SUID baseline on each of your machines and compare later.",
   "3.1": "Session 6: practice 2>/dev/null, 2>&1 and tee on real command output.",
-  "3.2": "Session 6: count shells in /etc/passwd with the sort | uniq -c | sort -rn pattern.",
+  "3.2": "Session 6: count shells in /etc/passwd with the sort | uniq -c | sort -rn pattern. More drills: Drive doc 'Command Building Blocks' (levels 2, 6 and 8 are also sandbox labs here).",
   "3.3": "Session 6 (real machine only, no container): journalctl -p err -b, journalctl _COMM=sudo --since today, failed SSH logins on the UM590.",
   "4.1": "Session 7 (real machine): sudo ss -tulpn on the desktop and explain every listener.",
   "4.2": "Session 8 (real machine, at the keyboard): ufw status verbose, sshd -T audit on the UM590, nmap from Kali.",
-  "4.3": "Session 9: verify an Ubuntu ISO with SHA256SUMS and its GPG signature; luksDump your own disk (read only).",
+  "4.3": "Session 9: verify an Ubuntu ISO with SHA256SUMS and its GPG signature; luksDump your own disk (read only). Full walkthrough: Drive doc 'Linux Lab \u2014 Verify Downloads' (real host).",
   "5.1": "Session 10: list running services on the desktop; systemd-analyze security.",
   "5.2": "Session 11 (real machines): updates on Ubuntu, Fedora and Arch; find repo signing keys.",
   "5.3": "Session 12: loop-mount a file-backed disk with nosuid,nodev; read /etc/fstab.",
@@ -660,6 +663,91 @@
      "hint": "sudo rm -v /etc/cron.d/sysupdate",
      "check": "[ ! -e /etc/cron.d/sysupdate ]",
      "explain": "In a real incident you'd preserve it as evidence first (copy + hash), then remove."
+    }
+   ]
+  },
+  {
+   "id": "lx-chain",
+   "objective": "6.1",
+   "title": "Chain commands with && and ||",
+   "minutes": 10,
+   "intro": "&& runs the next command only if the previous one succeeded (exit code 0); || runs it only if it failed. Together they make one-line checks. Answers go in ~/answers.",
+   "setup": "mkdir -p /home/student/answers /home/student/bin /home/student/data\n",
+   "tasks": [
+    {
+     "prompt": "Write ~/bin/check-dir.sh: given a folder as its first argument, it prints OK if the folder exists and MISSING if it doesn't. Use one line with && and ||, no if. Make it executable.",
+     "hint": "test -d \"$1\" && echo OK || echo MISSING   (put #!/bin/bash on the first line, then chmod +x)",
+     "check": "f=bin/check-dir.sh; [ -x $f ] && ! grep -qw if $f && [ \"$(su student -c \"$f /etc\")\" = OK ] && [ \"$(su student -c \"$f /nope\")\" = MISSING ]",
+     "explain": "test -d sets the exit code; && and || branch on it. Careful: in a && b || c, c also runs if b fails."
+    },
+    {
+     "prompt": "In ONE command line: create ~/data/reports and, only if that worked, write the word created into ~/answers/chain.txt",
+     "hint": "mkdir ~/data/reports && echo created > ~/answers/chain.txt",
+     "check": "[ -d data/reports ] && [ \"$(ans chain.txt)\" = created ] && hist 'mkdir.*reports.*&&'",
+     "explain": "&& stops a chain at the first failure, so later steps never run on a broken state."
+    },
+    {
+     "prompt": "Run mkdir ~/data/reports again (it now fails because it exists). Using ||, make the same line write already into ~/answers/fallback.txt when mkdir fails.",
+     "hint": "mkdir ~/data/reports || echo already > ~/answers/fallback.txt",
+     "check": "[ \"$(ans fallback.txt)\" = already ] && hist 'mkdir.*reports.*\\|\\|'",
+     "explain": "|| is the fallback path. mkdir -p avoids the failure entirely when that's what you want."
+    }
+   ]
+  },
+  {
+   "id": "lx-awk",
+   "objective": "3.2",
+   "title": "Pull fields out with awk",
+   "minutes": 12,
+   "intro": "awk splits each line into fields: $1 is the first, $NF the last. -F sets the separator. It can filter and add up as it goes. Answers go in ~/answers.",
+   "setup": "mkdir -p /home/student/answers /home/student/logs\nprintf 'user,dept,logins\\nalice,ops,12\\nbob,dev,3\\ncarol,ops,7\\ndave,sec,21\\neve,dev,9\\n' > /home/student/logs/users.csv\nfor i in $(seq 1 40); do c=$(( i % 5 == 0 ? 500 : 200 )); echo \"10.0.0.$((i%7)) - - [20/Nov/2026:10:00:$((i%60)) +0000] \\\"GET /p$i HTTP/1.1\\\" $c $((i*10))\"; done > /home/student/logs/access.log\n",
+   "tasks": [
+    {
+     "prompt": "From ~/logs/users.csv, write just the usernames of the ops department, one per line, into ~/answers/ops.txt",
+     "hint": "awk -F, '$2 == \"ops\" {print $1}' ~/logs/users.csv > ~/answers/ops.txt",
+     "check": "printf 'alice\\ncarol\\n' | cmp -s - answers/ops.txt",
+     "explain": "-F, splits on commas; the pattern before { } filters lines."
+    },
+    {
+     "prompt": "Add up the logins column (skip the header line) and write only the total into ~/answers/total.txt",
+     "hint": "awk -F, 'NR > 1 {s += $3} END {print s}' ~/logs/users.csv",
+     "check": "[ \"$(ans total.txt)\" = 52 ]",
+     "explain": "NR is the line number; END runs once after the last line."
+    },
+    {
+     "prompt": "~/logs/access.log is a web log. Count the lines whose status code (field 9) is 500 and write the number into ~/answers/errors.txt",
+     "hint": "awk '$9 == 500' ~/logs/access.log | wc -l   (or awk '$9 == 500 {n++} END {print n}')",
+     "check": "[ \"$(ans errors.txt)\" = 8 ]",
+     "explain": "Default awk fields are split on spaces, so the status code in a common log line is $9."
+    }
+   ]
+  },
+  {
+   "id": "lx-gpg",
+   "objective": "4.3",
+   "title": "Read GPG keys like a script does",
+   "minutes": 12,
+   "intro": "gpg --with-colons prints keys in a fixed, machine-readable format: one record per line, fields separated by colons. fpr records hold full fingerprints. Scripts should always compare the FULL fingerprint, never a short key ID. Answers go in ~/answers.",
+   "setup": "mkdir -p /home/student/answers\nexport GNUPGHOME=/home/student/.gnupg; mkdir -m 700 -p $GNUPGHOME\ngpg --batch --passphrase '' --quick-gen-key 'Release Signing <release@example.lan>' ed25519 sign never 2>/dev/null\ngpg --batch --passphrase '' --quick-gen-key 'Old Test Key <test@example.lan>' ed25519 sign never 2>/dev/null\ngpg --with-colons --list-keys release@example.lan | awk -F: '$1==\"fpr\"{print $10; exit}' > /root/fpr\necho 'release notes v1' > /home/student/notes.txt\n",
+   "post_setup": "chmod 700 /home/student/.gnupg\n",
+   "tasks": [
+    {
+     "prompt": "Write the FULL fingerprint (40 hex characters) of the 'Release Signing' key into ~/answers/fpr.txt. Use --with-colons and awk or cut, not copy and paste.",
+     "hint": "gpg --with-colons --list-keys release@example.lan | awk -F: '$1 == \"fpr\" {print $10; exit}'",
+     "check": "[ \"$(ans fpr.txt)\" = \"$(cat /root/fpr)\" ] && hist 'with-colons'",
+     "explain": "Field 10 of an fpr record is the fingerprint. Short key IDs can collide (Evil 32); full fingerprints don't in practice."
+    },
+    {
+     "prompt": "How many public keys are in this keyring? Count pub records from --with-colons and write the number into ~/answers/keys.txt",
+     "hint": "gpg --with-colons --list-keys | grep -c '^pub:'",
+     "check": "[ \"$(ans keys.txt)\" = 2 ]",
+     "explain": "Each key starts with a pub record, followed by uid, fpr and sub records."
+    },
+    {
+     "prompt": "Make a detached signature of ~/notes.txt with the Release Signing key (creates notes.txt.sig), then verify it.",
+     "hint": "gpg --local-user release@example.lan --detach-sign ~/notes.txt   then   gpg --verify ~/notes.txt.sig ~/notes.txt",
+     "check": "su student -c 'gpg --status-fd 1 --verify /home/student/notes.txt.sig /home/student/notes.txt 2>/dev/null' | grep -q \"VALIDSIG $(cat /root/fpr)\"",
+     "explain": "--status-fd 1 gives the machine-readable result: VALIDSIG plus the signer's full fingerprint, which is what a script should check."
     }
    ]
   }
