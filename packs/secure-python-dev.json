@@ -1,0 +1,668 @@
+{
+ "id": "secure-python-dev",
+ "name": "Secure Python Dev (hands-on)",
+ "short_name": "Python",
+ "source": "Objectives written for this tool. Not a vendor exam. Teaches the skills behind building a security-critical feature test-first (the jsaiOS bound approvals build): file formats and whitespace, pytest TDD, canonical JSON and hashing, safe standard-library building blocks, approval and token attacks, and venv/git workflow.",
+ "style": "Practical secure Python 3.12 development with the standard library and pytest. Items test what code does, which change fixes a security flaw, why whitespace matters in a file format, or which command does a task. About a third of multiple-choice items should be spot-the-bug: put a short Python snippet (at most 15 lines, real 4-space indentation) in the question inside ``` fences, ask which line is the flaw or which change fixes it, and quote the code exactly in the options. Use real standard-library names exactly (secrets.token_urlsafe, hmac.compare_digest, time.monotonic). The correct answer must be verifiable by running the code.",
+ "exam": {
+  "questions": 30,
+  "minutes": 40,
+  "pbq": 3,
+  "scale": [
+   0,
+   100
+  ],
+  "passing": 80
+ },
+ "item_types": [
+  "command"
+ ],
+ "domains": {
+  "1": {
+   "name": "Files, formats and whitespace",
+   "weight": 15
+  },
+  "2": {
+   "name": "Test-driven development with pytest",
+   "weight": 20
+  },
+  "3": {
+   "name": "Hashing and canonical data",
+   "weight": 15
+  },
+  "4": {
+   "name": "Safe building blocks",
+   "weight": 15
+  },
+  "5": {
+   "name": "Approval and token attacks",
+   "weight": 25
+  },
+  "6": {
+   "name": "Environments and git workflow",
+   "weight": 10
+  }
+ },
+ "objectives": {
+  "1.1": "Indent Python with 4 spaces and read TabError and IndentationError.",
+  "1.2": "Get whitespace right in YAML (spaces only), Makefiles (tabs) and JSON (no comments).",
+  "1.3": "Keep formatting consistent with .editorconfig, ruff format and ruff check.",
+  "2.1": "Work red-green-refactor: a failing test first, then the least code that passes.",
+  "2.2": "Write focused pytest tests with assert, pytest.raises, parametrize and fixtures.",
+  "2.3": "Make time testable with an injected fake clock and test exact boundaries.",
+  "3.1": "Produce canonical JSON so equal data always hashes the same.",
+  "3.2": "Check integrity with SHA-256, authenticate with HMAC and compare safely.",
+  "4.1": "Generate tokens and IDs with secrets, never random.",
+  "4.2": "Use time.monotonic for expiry and timeouts, wall-clock time only for timestamps.",
+  "4.3": "Make records read-only with frozen dataclasses and fail closed on bad input.",
+  "5.1": "Bind an approval to exactly the action and arguments approved.",
+  "5.2": "Stop replay and staleness with single use, expiry and pruned used-ID records.",
+  "5.3": "Consume before running and fail closed to close TOCTOU gaps.",
+  "5.4": "Write the attack tests first, deny paths first, with exact refusal reasons.",
+  "6.1": "Create and use a venv, pin dev dependencies, keep .venv out of git.",
+  "6.2": "Work on feature branches with upstreams and fast-forward-only pulls."
+ },
+ "related": {
+  "1.3": "Security+ 4.1 (application security: static code analysis)",
+  "2.1": "Security+ 4.1 (secure coding and testing)",
+  "2.2": "Security+ 4.1 (secure coding and testing)",
+  "3.1": "Security+ 1.4 (hashing, integrity)",
+  "3.2": "Security+ 1.4 (hashing, HMAC, integrity vs authenticity)",
+  "4.1": "Security+ 1.4 (key length, randomness)",
+  "4.3": "Security+ 3.2 (failure modes: fail-open, fail-closed) and 4.1 (input validation)",
+  "5.1": "Security+ 4.6 (authorization, least privilege)",
+  "5.2": "Security+ 2.4 (replay attacks)",
+  "5.3": "Security+ 2.3 (race conditions, TOCTOU)",
+  "5.4": "Security+ 4.3 (application testing, vulnerability management)",
+  "6.1": "Security+ 4.3 (package monitoring, pinned dependencies)",
+  "6.2": "Security+ 1.3 (change management, version control)"
+ },
+ "topics": {
+  "1.1": [
+   "PEP 8: 4 spaces per indentation level",
+   "TabError: tabs and spaces mixed in one block",
+   "IndentationError: unexpected indent / expected an indented block",
+   "cat -A shows tabs as ^I",
+   "vim :set list and :set expandtab tabstop=4 shiftwidth=4",
+   "expand and unexpand",
+   "blocks start after a line ending in a colon"
+  ],
+  "1.2": [
+   "YAML forbids tabs for indentation",
+   "YAML nesting is by indentation (2 spaces by convention)",
+   "Makefile recipe lines must start with a tab ('missing separator')",
+   "JSON has no comments and no trailing commas",
+   "JSON whitespace outside strings is insignificant",
+   "GitHub Actions workflows are YAML",
+   "TOML for config that needs comments (pyproject.toml)"
+  ],
+  "1.3": [
+   ".editorconfig sections and keys (indent_style, indent_size, trim_trailing_whitespace)",
+   "ruff check (lint) vs ruff format (layout)",
+   "ruff rule codes: F401 unused import, F841 unused variable, E9 syntax errors",
+   "ruff format --check and --diff",
+   "ruff check --fix",
+   "pre-commit hooks run checks before each commit",
+   "LF vs CRLF line endings"
+  ],
+  "2.1": [
+   "red, green, refactor",
+   "write the failing test first and watch it fail",
+   "the least code that makes the test pass",
+   "refactor only while tests are green",
+   "one behaviour per test",
+   "pytest exit codes: 0 pass, 1 failures, 2 interrupted/usage, 5 no tests"
+  ],
+  "2.2": [
+   "assert with plain expressions",
+   "pytest.raises as a context manager and e.value",
+   "@pytest.mark.parametrize",
+   "fixtures and tmp_path",
+   "pytest -x, -k, -q, --collect-only",
+   "test discovery: test_*.py files, test_* functions",
+   "pytest.ini pythonpath and testpaths"
+  ],
+  "2.3": [
+   "inject the clock as a parameter (a seam)",
+   "FakeClock with a now attribute and __call__",
+   "never sleep in unit tests",
+   "test the exact boundary value",
+   "mutation testing: a good test fails on a subtly wrong implementation",
+   "dependency injection vs monkeypatch"
+  ],
+  "3.1": [
+   "json.dumps sort_keys=True",
+   "separators=(',', ':') removes spaces",
+   "ensure_ascii=True",
+   "same data, different strings without canonical form",
+   "hash the canonical bytes, not repr()",
+   "hashlib.sha256(...).hexdigest() is 64 hex characters"
+  ],
+  "3.2": [
+   "hash vs HMAC vs digital signature",
+   "hmac.new(key, msg, hashlib.sha256)",
+   "hmac.compare_digest and timing attacks",
+   "length extension on sha256(key + message)",
+   "MD5 and SHA-1 collisions",
+   "sha256sum -c and FAILED output",
+   "hashing proves integrity, signatures add authenticity"
+  ],
+  "4.1": [
+   "secrets.token_urlsafe, token_hex, token_bytes",
+   "random is predictable (Mersenne Twister)",
+   "at least 128 bits for security tokens",
+   "bits of entropy from length and alphabet",
+   "secrets.choice for picking from a list",
+   "os.urandom"
+  ],
+  "4.2": [
+   "time.monotonic for timeouts and expiry",
+   "time.time can jump (NTP, admin changes)",
+   "datetime.now(timezone.utc) for human timestamps",
+   "time.monotonic has no meaning across processes or reboots",
+   "store expiry as start + lifetime"
+  ],
+  "4.3": [
+   "@dataclass(frozen=True) and FrozenInstanceError",
+   "dataclasses.replace for a changed copy",
+   "fail closed vs fail open",
+   "isinstance checks before using untrusted input",
+   "allowlist exact values instead of blocklisting",
+   "except Exception: return True is fail open",
+   "log every refusal"
+  ],
+  "5.1": [
+   "bind an approval to the exact action and arguments",
+   "argument digest compared at use time",
+   "swap attack: approval for A used for B",
+   "confused deputy",
+   "least privilege for tools"
+  ],
+  "5.2": [
+   "replay attack",
+   "single-use IDs consumed on first redeem",
+   "expiry with an injected monotonic clock",
+   "record used IDs until after they expire, then prune",
+   "distinct refusal reasons (replayed vs unknown)",
+   "nonces"
+  ],
+  "5.3": [
+   "consume before run",
+   "time-of-check to time-of-use (TOCTOU)",
+   "an exception must not leave an approval reusable",
+   "fail closed on unexpected types and exceptions",
+   "check order inside redeem"
+  ],
+  "5.4": [
+   "deny-path tests first",
+   "assert the exact refusal reason",
+   "a test must fail against the vulnerable code",
+   "attack classes: replay, swap, staleness, tampering, wrong type",
+   "audit each refusal",
+   "adversarial test suites"
+  ],
+  "6.1": [
+   "python3 -m venv .venv",
+   ". .venv/bin/activate and deactivate",
+   "python -m pip and python -m pytest",
+   "requirements files and pinned versions",
+   "pip install --require-hashes",
+   ".venv in .gitignore",
+   "--system-site-packages"
+  ],
+  "6.2": [
+   "git switch -c feature/x",
+   "git push -u origin feature/x sets the upstream",
+   "git branch -vv shows upstream and ahead/behind",
+   "git fetch vs git pull",
+   "git pull --ff-only",
+   "never work on one branch on two machines at once",
+   "pull requests and protected main"
+  ]
+ },
+ "resources": [
+  {
+   "name": "Python docs",
+   "pointer": "https://docs.python.org/3/library/ (secrets, hashlib, hmac, json, time, dataclasses) for objective {objective}"
+  },
+  {
+   "name": "pytest docs",
+   "pointer": "https://docs.pytest.org/en/stable/how-to/index.html"
+  },
+  {
+   "name": "Ruff docs",
+   "pointer": "https://docs.astral.sh/ruff/ (rules list for codes like F401)"
+  },
+  {
+   "name": "Your build",
+   "pointer": "jsaiOS bound approvals build guide (project files) and docs/design/bound-approvals.md"
+  }
+ ],
+ "labs": {
+  "1.3": "Host lab (desktop, cert-quiz): cd ~/Projects/cert-quiz && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt ruff==0.16.9. Run ruff check . and python -m pytest, then enable the pre-commit hook with ln -sf ../../scripts/pre-commit .git/hooks/pre-commit and read scripts/pre-commit to see what it runs.",
+  "2.1": "Capstone (desktop, test-first): mkdir -p ~/Projects/scratch/mini-gate && cd there, git init, python3 -m venv .venv, pip install pytest, add .venv/ to .gitignore. Build a tiny approval gate one red-green step at a time, committing after each green: issue(action, args) returns a request with a secrets ID, expiry from an injected clock and a SHA-256 digest of canonical JSON args; redeem(grant, action, args) refuses replay, a different action, changed args (one value), a key-order change (must PASS), expiry at the exact boundary, and a non-grant object, with an exact reason each; it consumes before running. Write each attack test first and watch it fail. Run ruff check and ruff format --check before every commit. Throwaway repo: no remote, nothing pushed.",
+  "5.4": "Capstone (desktop, test-first): mkdir -p ~/Projects/scratch/mini-gate && cd there, git init, python3 -m venv .venv, pip install pytest, add .venv/ to .gitignore. Build a tiny approval gate one red-green step at a time, committing after each green: issue(action, args) returns a request with a secrets ID, expiry from an injected clock and a SHA-256 digest of canonical JSON args; redeem(grant, action, args) refuses replay, a different action, changed args (one value), a key-order change (must PASS), expiry at the exact boundary, and a non-grant object, with an exact reason each; it consumes before running. Write each attack test first and watch it fail. Run ruff check and ruff format --check before every commit. Throwaway repo: no remote, nothing pushed.",
+  "3.2": "Drive lab 'Linux Lab \u2014 Verify Downloads': verify a real download with sha256sum -c and gpg --verify.",
+  "6.2": "In jsai-os: before leaving one machine, git push -u origin <branch>; on the other, git fetch && git switch <branch> && git pull --ff-only. Never work on the same branch on both at once."
+ },
+ "terminal_labs": [
+  {
+   "id": "py-indent",
+   "objective": "1.1",
+   "title": "Python indentation: tabs vs spaces",
+   "minutes": 10,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "Format note, Python (.py): indentation IS the syntax. A block is the lines indented under a line ending in ':'. PEP 8 and ruff format use 4 spaces per level, never tabs. Python 3 refuses a block that mixes tabs and spaces (TabError) and refuses a line at the wrong depth (IndentationError). Tabs are invisible, so use cat -A (tab shows as ^I, line end as $) or :set list in vim. Files are in ~/drills/indent. Open them with $EDITOR.",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/indent\ncat > /home/student/drills/indent/broken.py <<'CQEOF'\ndef greet(name):\n    if name:\n        message = \"hello \" + name\n\treturn message\n    return \"hello\"\n\n\nprint(greet(\"lab\") == \"hello lab\" and \"ok\")\nCQEOF\ncat > /home/student/drills/indent/mixed.py <<'CQEOF'\ndef a():\n    return 1\n\n\ndef b():\n\tx = 2\n\ty = 3\n\treturn x + y\n\n\nprint(a() + b())\nCQEOF\n",
+   "tasks": [
+    {
+     "prompt": "cd ~/drills/indent and run python3 broken.py. Read the error, then fix the file so it prints ok. Use spaces only: no tab may be left in the file.",
+     "hint": "cat -A broken.py shows the ^I tab on the return line. Replace it with 8 spaces so return sits inside the if block (two levels deep).",
+     "check": "cd drills/indent && [ \"$(python3 broken.py 2>/dev/null)\" = ok ] && ! grep -qP '\\t' broken.py",
+     "explain": "TabError means one block mixed tabs and spaces. Python can't know how wide you meant a tab to be, so it refuses instead of guessing."
+    },
+    {
+     "prompt": "How many lines of ~/drills/indent/mixed.py START with a tab? Find out with a command (not by eye) and write just the number to ~/answers/tablines",
+     "hint": "grep -c $'^\\t' mixed.py   ($'\\t' is bash for a real tab). Then: echo 3 > ~/answers/tablines with your number. cat -A mixed.py shows them as ^I too.",
+     "check": "[ \"$(ans tablines)\" = 3 ]",
+     "explain": "grep -c counts matching lines. $'...' is bash ANSI-C quoting: it turns \\t into a real tab character, which grep needs to see."
+    },
+    {
+     "prompt": "Convert mixed.py to 4-space indentation with no tabs at all, without changing what it prints (6).",
+     "hint": "Shell: expand -i -t 4 mixed.py > m.tmp && mv m.tmp mixed.py   (-i = only leading tabs). Or in vim: :set expandtab tabstop=4 then :retab then :wq",
+     "check": "cd drills/indent && ! grep -qP '\\t' mixed.py && [ \"$(python3 mixed.py 2>/dev/null)\" = 6 ] && grep -qx '    return x + y' mixed.py",
+     "explain": "expand turns tabs into spaces; unexpand does the reverse. In vim, expandtab makes the Tab key insert spaces and :retab converts what's already there."
+    }
+   ]
+  },
+  {
+   "id": "py-formats",
+   "objective": "1.2",
+   "title": "YAML, Makefile and JSON whitespace rules",
+   "minutes": 15,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "Three formats, three different whitespace rules. YAML (.yml/.yaml): indentation is structure, SPACES ONLY (a tab is an error), 2 spaces per level by convention. Makefile: every recipe line (the command under a target) MUST start with a real TAB; spaces give 'missing separator'. JSON (.json): whitespace outside strings doesn't matter at all, but there are no comments and no comma after the last item. Files are in ~/drills/formats.",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/formats\ncat > /home/student/drills/formats/config.yaml <<'CQEOF'\nservice:\n  name: quiz\n  port: 8765\n\tdebug: false\nCQEOF\ncat > /home/student/drills/formats/Makefile <<'CQEOF'\n.PHONY: test\ntest:\n    @echo tests ok\nCQEOF\ncat > /home/student/drills/formats/settings.json <<'CQEOF'\n{\n  // how many times to retry\n  \"retries\": 3,\n  \"name\": \"quiz\",\n}\nCQEOF\ncat > /home/student/drills/formats/checkyaml <<'CQEOF'\n#!/usr/bin/env python3\n\"\"\"Usage: ./checkyaml FILE   (parses YAML, prints the data)\"\"\"\nimport sys\n\nimport yaml\n\nprint(yaml.safe_load(open(sys.argv[1])))\nCQEOF\nchmod 755 /home/student/drills/formats/checkyaml\n",
+   "tasks": [
+    {
+     "prompt": "Run ./checkyaml config.yaml in ~/drills/formats. Fix config.yaml so it parses and debug sits under service with name and port.",
+     "hint": "The debug line starts with a tab. Replace it with 2 spaces so it lines up with port.",
+     "check": "cd drills/formats && ! grep -qP '\\t' config.yaml && python3 -c \"import yaml; assert yaml.safe_load(open('config.yaml')) == {'service': {'name': 'quiz', 'port': 8765, 'debug': False}}\"",
+     "explain": "YAML forbids tabs for indentation because their width is ambiguous. GitHub Actions workflows and docker-compose files are YAML, so this bites in CI too."
+    },
+    {
+     "prompt": "Run make test. Fix the Makefile so make test prints exactly: tests ok",
+     "hint": "The recipe line starts with 4 spaces. Delete them and press Tab once. In vim, check with :set list (a tab shows as ^I). nano and vim insert a real tab by default.",
+     "check": "cd drills/formats && [ \"$(make -s test 2>/dev/null)\" = 'tests ok' ] && grep -qP '^\\t@echo' Makefile",
+     "explain": "make decides 'this is a command' by the leading tab. It is the one common format where spaces are wrong. .editorconfig usually has [Makefile] indent_style = tab for this reason."
+    },
+    {
+     "prompt": "Make settings.json valid JSON with the same two values (retries 3, name quiz). Test it with: python3 -m json.tool settings.json",
+     "hint": "Delete the // comment line and the comma after \"quiz\".",
+     "check": "cd drills/formats && python3 -c \"import json; assert json.load(open('settings.json')) == {'retries': 3, 'name': 'quiz'}\"",
+     "explain": "JSON has no comments and no trailing commas. Python's json module and most tools refuse both. If you need comments, the file wants to be TOML or YAML."
+    }
+   ]
+  },
+  {
+   "id": "py-ruff",
+   "objective": "1.3",
+   "title": "ruff check, ruff format and .editorconfig",
+   "minutes": 10,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "ruff check finds bugs and bad patterns (lint). ruff format rewrites layout: 4-space indents, spacing around operators, blank lines, no trailing whitespace. .editorconfig tells your editor the same rules before you save. Files are in ~/drills/ruff. Preview a format with ruff format --diff before letting it change the file.",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/ruff\ncat > /home/student/drills/ruff/messy.py <<'CQEOF'\nimport os\nimport json\ndef total( items ):\n  result=0\n  for x in items :\n      result+=x   \n  return result\nprint(json.dumps(total([1, 2, 3])))\nCQEOF\ncat > /home/student/drills/ruff/.editorconfig <<'CQEOF'\nroot = true\n\n[*]\ncharset = utf-8\nend_of_line = lf\ninsert_final_newline = true\ntrim_trailing_whitespace = true\n\n[*.py]\nindent_style = space\nindent_size = 4\n\n[*.{yml,yaml,json}]\nindent_style = space\nindent_size = 2\n\n[Makefile]\nindent_style = tab\nCQEOF\n",
+   "tasks": [
+    {
+     "prompt": "In ~/drills/ruff run ruff check messy.py. Write the rule code it reports (like E999) to ~/answers/rule",
+     "hint": "The code is at the start of the finding, before the message. echo CODE > ~/answers/rule",
+     "check": "[ \"$(ans rule)\" = F401 ]",
+     "explain": "F401 = imported but unused. F rules come from pyflakes and usually mean a real mistake, not style."
+    },
+    {
+     "prompt": "Fix what ruff check found, by hand (no --fix). The script must still print 6.",
+     "hint": "Delete the import os line. Then run ruff check messy.py again: 'All checks passed!'",
+     "check": "cd drills/ruff && ruff check --no-cache --isolated messy.py >/dev/null 2>&1 && [ \"$(python3 messy.py)\" = 6 ]",
+     "explain": "Unused imports slow startup and hide which modules a file really depends on. ruff check --fix would remove it for you, but know what it changes first."
+    },
+    {
+     "prompt": "Now run ruff format --diff messy.py to preview, then ruff format messy.py. ruff format --check messy.py must pass.",
+     "hint": "ruff format messy.py rewrites it in place. cat -A messy.py afterwards: 4-space indents, no trailing spaces before $.",
+     "check": "cd drills/ruff && ruff format --no-cache --isolated --check messy.py >/dev/null 2>&1 && [ \"$(python3 messy.py)\" = 6 ] && hist 'ruff format.*--diff'",
+     "explain": "Formatting is not linting: format never changes what code does, only layout. Running it on save (or in pre-commit) stops whitespace arguments in review."
+    },
+    {
+     "prompt": "Read ~/drills/ruff/.editorconfig. What indent_style does it give a Makefile? Write the word to ~/answers/mkstyle",
+     "hint": "Look under the [Makefile] section.",
+     "check": "[ \"$(ans mkstyle)\" = tab ]",
+     "explain": ".editorconfig sections match file names. VS Code (with the extension) and Neovim 0.9+ read it, so the editor uses tabs only where the format needs them."
+    }
+   ]
+  },
+  {
+   "id": "py-tdd",
+   "objective": "2.1",
+   "title": "Red, green, refactor with pytest",
+   "minutes": 20,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "Test-driven development: write a test that fails (red), write the least code that passes (green), then tidy up with the tests still green (refactor). The spec for slugify(title): lowercase it; every run of characters that isn't a-z or 0-9 becomes one '-'; no '-' at either end; if nothing is left, raise ValueError. Project: ~/drills/tdd (code in slug.py, tests in tests/). Run the tests with: python3 -m pytest",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/tdd/tests\ncat > /home/student/drills/tdd/slug.py <<'CQEOF'\n\"\"\"slugify: turn a title into a URL-safe slug.\"\"\"\n\n\ndef slugify(title: str) -> str:\n    raise NotImplementedError\nCQEOF\ncat > /home/student/drills/tdd/tests/test_slug.py <<'CQEOF'\nfrom slug import slugify\n\n\ndef test_lowercases():\n    assert slugify(\"Hello\") == \"hello\"\nCQEOF\ncat > /home/student/drills/tdd/pytest.ini <<'CQEOF'\n[pytest]\npythonpath = .\ntestpaths = tests\nCQEOF\ncat > /root/hidden/test_hidden_slug.py <<'CQEOF'\nimport pytest\nfrom slug import slugify\n\n\n@pytest.mark.parametrize(\"title, expected\", [\n    (\"Hello\", \"hello\"),\n    (\"Hello World\", \"hello-world\"),\n    (\"  Rock & Roll!  \", \"rock-roll\"),\n    (\"a--b\", \"a-b\"),\n    (\"Sec+ SY0-701\", \"sec-sy0-701\"),\n])\ndef test_cases(title, expected):\n    assert slugify(title) == expected\n\n\n@pytest.mark.parametrize(\"title\", [\"\", \"!!!\", \"   \"])\ndef test_empty_result_raises(title):\n    with pytest.raises(ValueError):\n        slugify(title)\nCQEOF\n",
+   "tasks": [
+    {
+     "prompt": "cd ~/drills/tdd and run python3 -m pytest. Watch it fail: that's red, and it proves the test can fail.",
+     "hint": "python3 -m pytest   (add -x to stop at the first failure, -k NAME to run one test).",
+     "check": "hist 'pytest'",
+     "explain": "A test you've never seen fail might not be testing anything. Red first proves it can catch a bug."
+    },
+    {
+     "prompt": "Before touching slug.py, add to tests/test_slug.py: one @pytest.mark.parametrize test with at least 3 (title, expected) cases from the spec, and one test that uses pytest.raises(ValueError).",
+     "hint": "import pytest at the top. @pytest.mark.parametrize(\"title, expected\", [(\"Hello World\", \"hello-world\"), ...]) above def test_cases(title, expected):. For the error: with pytest.raises(ValueError): slugify(\"!!!\")",
+     "check": "cd drills/tdd && grep -q 'pytest.mark.parametrize' tests/test_slug.py && grep -q 'pytest.raises(ValueError)' tests/test_slug.py && [ \"$(PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider --collect-only tests 2>/dev/null | grep -c '::')\" -ge 5 ]",
+     "explain": "parametrize runs one test body over many inputs, so each case is its own pass or fail. pytest.raises checks the error path, which is where security bugs hide."
+    },
+    {
+     "prompt": "Now make it green: implement slugify so your tests pass. (A hidden set of spec tests runs too.)",
+     "hint": "import re; s = re.sub(r\"[^a-z0-9]+\", \"-\", title.lower()).strip(\"-\"); if not s: raise ValueError(...); return s",
+     "check": "cd drills/tdd && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider >/dev/null 2>&1 && d=$(mktemp -d) && cp slug.py /root/hidden/test_hidden_slug.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider test_hidden_slug.py >/dev/null 2>&1",
+     "explain": "r\"...\" is a raw string: backslashes stay as typed, which regexes need. [^a-z0-9]+ means 'one or more characters that are not a-z or 0-9'."
+    }
+   ]
+  },
+  {
+   "id": "py-clock",
+   "objective": "2.3",
+   "title": "Fake clocks: testing time without waiting",
+   "minutes": 15,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "Code that reads the clock directly can't be tested without sleeping, and code that uses time.time() trusts a wall clock that an admin or NTP can move. The fix is a seam: take the clock as a parameter (default time.monotonic) and pass a fake one in tests. Spec for Lease: expired() is True from EXACTLY start + seconds onwards (fail closed at the boundary). Project: ~/drills/clock.",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/clock/tests\ncat > /home/student/drills/clock/lease.py <<'CQEOF'\nimport time\n\n\nclass Lease:\n    \"\"\"A permission that lasts a fixed number of seconds.\"\"\"\n\n    def __init__(self, seconds: float) -> None:\n        self.seconds = seconds\n        self.start = time.time()\n\n    def expired(self) -> bool:\n        return time.time() > self.start + self.seconds\nCQEOF\ncat > /home/student/drills/clock/pytest.ini <<'CQEOF'\n[pytest]\npythonpath = .\ntestpaths = tests\nCQEOF\ncat > /home/student/drills/clock/tests/test_lease.py <<'CQEOF'\nfrom lease import Lease\n\n\ndef test_new_lease_is_not_expired():\n    assert Lease(60).expired() is False\nCQEOF\ncat > /root/hidden/test_hidden_lease.py <<'CQEOF'\nimport inspect\nimport time\n\nfrom lease import Lease\n\n\nclass FakeClock:\n    def __init__(self):\n        self.now = 1000.0\n\n    def __call__(self):\n        return self.now\n\n\ndef test_default_clock_is_monotonic():\n    assert inspect.signature(Lease).parameters[\"clock\"].default is time.monotonic\n\n\ndef test_boundary():\n    c = FakeClock()\n    lease = Lease(60, clock=c)\n    c.now = 1059.9\n    assert lease.expired() is False\n    c.now = 1060.0\n    assert lease.expired() is True\nCQEOF\ncat > /root/orig/lease_gt.py <<'CQEOF'\nimport time\n\n\nclass Lease:\n    def __init__(self, seconds, clock=time.monotonic):\n        self.seconds = seconds\n        self.clock = clock\n        self.start = clock()\n\n    def expired(self):\n        return self.clock() > self.start + self.seconds\nCQEOF\n",
+   "tasks": [
+    {
+     "prompt": "Change Lease so it takes clock=time.monotonic as a keyword parameter and uses it for both the start and expired(). Also fix the boundary per the spec.",
+     "hint": "def __init__(self, seconds, clock=time.monotonic): store self.clock = clock, self.start = clock(). In expired(): return self.clock() >= self.start + self.seconds",
+     "check": "cd drills/clock && d=$(mktemp -d) && cp lease.py /root/hidden/test_hidden_lease.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider test_hidden_lease.py >/dev/null 2>&1",
+     "explain": "time.monotonic() only moves forward and ignores clock changes, so nobody can stretch a permission by setting the system time back. Use time.time() only for timestamps people read."
+    },
+    {
+     "prompt": "In tests/test_lease.py write a test with a FakeClock (a class with a now attribute and __call__ returning it) that would catch the off-by-one: it must FAIL against a Lease that uses > instead of >=, and pass against yours.",
+     "hint": "Start the fake at 1000.0, make Lease(60, clock=fake), set fake.now = 1060.0, assert lease.expired() is True.",
+     "check": "cd drills/clock && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider >/dev/null 2>&1 && d=$(mktemp -d) && cp -r tests pytest.ini \"$d\" && cp /root/orig/lease_gt.py \"$d/lease.py\" && cd \"$d\" && { PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider >/dev/null 2>&1; [ $? -eq 1 ]; }",
+     "explain": "This is mutation testing by hand: a good test fails when the code is subtly wrong. Exit code 1 from pytest means tests ran and some failed (2+ means it couldn't run at all)."
+    }
+   ]
+  },
+  {
+   "id": "py-canon",
+   "objective": "3.1",
+   "title": "Canonical JSON and SHA-256 fingerprints",
+   "minutes": 15,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "{\"a\":1,\"b\":2} and {\"b\":2,\"a\":1} are the same data but different strings, so they hash differently. Canonical JSON fixes one spelling: sorted keys, no spaces, ASCII only. Then a SHA-256 of those bytes is a stable fingerprint. Project: ~/drills/hash/canon.py. Test ideas live in your head this time: try it in python3 (the REPL) as you go.",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/hash\ncat > /home/student/drills/hash/canon.py <<'CQEOF'\nimport hashlib\nimport json\n\n\ndef canonical(data) -> bytes:\n    \"\"\"The same data must always give the same bytes.\"\"\"\n    return json.dumps(data).encode()\n\n\ndef digest(data) -> str:\n    \"\"\"SHA-256 of the canonical bytes, as 64 hex characters.\"\"\"\n    return hashlib.md5(canonical(data)).hexdigest()\nCQEOF\ncat > /root/hidden/test_hidden_canon.py <<'CQEOF'\nimport hashlib\n\nfrom canon import canonical, digest\n\n\ndef test_key_order_does_not_matter():\n    assert canonical({\"b\": 1, \"a\": 2}) == canonical({\"a\": 2, \"b\": 1}) == b'{\"a\":2,\"b\":1}'\n\n\ndef test_compact_and_ascii():\n    assert canonical({\"t\": \"caf\\u00e9\", \"n\": [1, 2]}) == b'{\"n\":[1,2],\"t\":\"caf\\\\u00e9\"}'\n\n\ndef test_digest_is_sha256_of_canonical_bytes():\n    assert digest({\"a\": 1}) == hashlib.sha256(b'{\"a\":1}').hexdigest()\n    assert len(digest({\"b\": [1]})) == 64\nCQEOF\n",
+   "tasks": [
+    {
+     "prompt": "Fix canonical() so equal data always gives identical bytes: keys sorted, separators with no spaces, non-ASCII escaped.",
+     "hint": "json.dumps(data, sort_keys=True, separators=(\",\", \":\"), ensure_ascii=True).encode()",
+     "check": "cd drills/hash && d=$(mktemp -d) && cp canon.py /root/hidden/test_hidden_canon.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider -k 'order or ascii' test_hidden_canon.py >/dev/null 2>&1",
+     "explain": "Default json.dumps keeps insertion order and adds spaces after ',' and ':'. Without sort_keys a valid request can fail its check just because a dict was built in a different order."
+    },
+    {
+     "prompt": "Fix digest(): it must be SHA-256, not MD5.",
+     "hint": "hashlib.sha256(canonical(data)).hexdigest() is 64 hex characters (256 bits / 4 bits per hex digit).",
+     "check": "cd drills/hash && d=$(mktemp -d) && cp canon.py /root/hidden/test_hidden_canon.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider test_hidden_canon.py >/dev/null 2>&1 && ! grep -q md5 /home/student/drills/hash/canon.py",
+     "explain": "MD5 (and SHA-1) have practical collisions: two different inputs with the same hash can be built on purpose. SHA-256 has none known, so it's fine for integrity fingerprints."
+    }
+   ]
+  },
+  {
+   "id": "py-integrity",
+   "objective": "3.2",
+   "title": "Checksums, HMAC and safe comparison",
+   "minutes": 15,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "A plain hash proves a file didn't change by accident, but anyone can recompute it. An HMAC mixes in a secret key, so only key holders can make a valid tag. Compare tags with hmac.compare_digest, which takes the same time whether the first or last character differs (no timing leak). Files: ~/drills/hash.",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/hash\nprintf 'release 1.0 payload\\n' > /home/student/drills/hash/release.tar\nprintf 'release 0.9 payload\\n' | sha256sum | sed 's/-$/release.tar/' > /home/student/drills/hash/release.tar.sha256\ncat > /home/student/drills/hash/verify.py <<'CQEOF'\nimport hashlib\n\n\ndef verify(message: bytes, tag: str, key: bytes) -> bool:\n    \"\"\"True if tag proves the message came from someone holding key.\"\"\"\n    return hashlib.sha256(key + message).hexdigest() == tag\nCQEOF\ncat > /root/hidden/test_hidden_verify.py <<'CQEOF'\nimport hashlib\nimport hmac\n\nfrom verify import verify\n\nKEY = b\"k\" * 32\nMSG = b\"approve note\"\nGOOD = hmac.new(KEY, MSG, hashlib.sha256).hexdigest()\n\n\ndef test_good_tag():\n    assert verify(MSG, GOOD, KEY) is True\n\n\ndef test_bad_tag_and_message():\n    assert verify(MSG, \"0\" * 64, KEY) is False\n    assert verify(b\"approve shell\", GOOD, KEY) is False\nCQEOF\n",
+   "tasks": [
+    {
+     "prompt": "In ~/drills/hash, check release.tar against release.tar.sha256 with sha256sum. Write match or mismatch to ~/answers/release",
+     "hint": "sha256sum -c release.tar.sha256 prints OK or FAILED.",
+     "check": "[ \"$(ans release)\" = mismatch ] && hist 'sha256sum'",
+     "explain": "sha256sum -c re-hashes each file named in the list and compares. FAILED means the file is not the one the checksum was made for: stop, don't install it."
+    },
+    {
+     "prompt": "verify.py builds its tag as sha256(key + message) and compares with ==. Rewrite verify() to use a real HMAC-SHA256 and hmac.compare_digest.",
+     "hint": "import hmac; expected = hmac.new(key, message, hashlib.sha256).hexdigest(); return hmac.compare_digest(expected, tag)",
+     "check": "cd drills/hash && grep -q 'compare_digest' verify.py && grep -q 'hmac.new' verify.py && d=$(mktemp -d) && cp verify.py /root/hidden/test_hidden_verify.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider test_hidden_verify.py >/dev/null 2>&1",
+     "explain": "sha256(key + message) is open to length extension: an attacker can append data and compute a valid tag without the key. HMAC's construction prevents that."
+    }
+   ]
+  },
+  {
+   "id": "py-secrets",
+   "objective": "4.1",
+   "title": "secrets, not random, for tokens",
+   "minutes": 10,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "random is a fast, PREDICTABLE generator for simulations and games: after enough outputs its state can be recovered. secrets reads the operating system's cryptographic source. Anything a person must not guess (reset links, session IDs, approval IDs, API keys) comes from secrets, with at least 128 bits. File: ~/drills/safe/tokens.py.",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/safe\ncat > /home/student/drills/safe/tokens.py <<'CQEOF'\nimport random\nimport string\n\n\ndef reset_token() -> str:\n    alphabet = string.ascii_letters + string.digits\n    return \"\".join(random.choice(alphabet) for _ in range(12))\nCQEOF\n",
+   "tasks": [
+    {
+     "prompt": "Rewrite reset_token() with the secrets module so each token carries at least 128 bits of randomness. Remove random completely.",
+     "hint": "import secrets; return secrets.token_urlsafe(32)   (32 bytes = 256 bits, about 43 characters).",
+     "check": "cd drills/safe && ! grep -qE '^(import|from) random' tokens.py && grep -q secrets tokens.py && python3 -c \"import tokens; s={tokens.reset_token() for _ in range(200)}; assert len(s) == 200 and min(map(len, s)) >= 22\"",
+     "explain": "token_urlsafe(n) returns n random bytes in URL-safe base64. 12 characters from 62 symbols is about 71 bits, and from random it's guessable anyway."
+    },
+    {
+     "prompt": "From the shell, generate a 128-bit token as 32 hex characters with one python3 -c command and save it to ~/answers/token",
+     "hint": "python3 -c 'import secrets; print(secrets.token_hex(16))' > ~/answers/token",
+     "check": "ans token | grep -qxE '[0-9a-f]{32}' && hist 'token_hex'",
+     "explain": "token_hex(16) = 16 bytes = 128 bits, shown as 32 hex digits. Handy for one-off secrets (store them in Bitwarden, not in the repo)."
+    }
+   ]
+  },
+  {
+   "id": "py-failclosed",
+   "objective": "4.3",
+   "title": "Frozen records and fail-closed checks",
+   "minutes": 15,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "Two habits. 1) @dataclass(frozen=True) makes a record read-only, so a grant can't be edited between the check and the use. 2) Fail closed: anything unknown, the wrong type, or an exception means NO. Only an exact known-good value means yes. Files: ~/drills/safe.",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/safe\ncat > /home/student/drills/safe/records.py <<'CQEOF'\nfrom dataclasses import dataclass\n\n\n@dataclass\nclass Grant:\n    user: str\n    action: str\nCQEOF\ncat > /home/student/drills/safe/access.py <<'CQEOF'\nROLES = {\"admin\": True, \"viewer\": False}\n\n\ndef can_delete(role) -> bool:\n    try:\n        return ROLES.get(role, True)\n    except Exception:\n        return True\nCQEOF\ncat > /root/hidden/test_hidden_access.py <<'CQEOF'\nimport dataclasses\n\nimport pytest\nfrom access import can_delete\nfrom records import Grant\n\n\ndef test_grant_is_frozen():\n    g = Grant(\"jr\", \"read\")\n    with pytest.raises(dataclasses.FrozenInstanceError):\n        g.action = \"delete\"\n\n\n@pytest.mark.parametrize(\"role, ok\", [(\"admin\", True), (\"viewer\", False), (\"ADMIN\", False), (\"root\", False),\n                                      (None, False), ([\"admin\"], False), (1, False), (\"\", False)])\ndef test_fail_closed(role, ok):\n    assert can_delete(role) is ok\nCQEOF\n",
+   "tasks": [
+    {
+     "prompt": "Make Grant in records.py read-only, so g.action = 'delete' raises an error.",
+     "hint": "@dataclass(frozen=True)",
+     "check": "cd drills/safe && d=$(mktemp -d) && cp records.py access.py /root/hidden/test_hidden_access.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider -k frozen test_hidden_access.py >/dev/null 2>&1",
+     "explain": "frozen=True blocks attribute assignment (FrozenInstanceError) and makes instances hashable. Use dataclasses.replace() to make a changed copy on purpose."
+    },
+    {
+     "prompt": "can_delete() in access.py fails OPEN: unknown roles and errors return True. Fix it so only the exact string 'admin' returns True, and everything else (other strings, None, lists, numbers) returns False without raising.",
+     "hint": "return isinstance(role, str) and ROLES.get(role) is True   (the isinstance check runs first, so a list never reaches the dict lookup).",
+     "check": "cd drills/safe && d=$(mktemp -d) && cp records.py access.py /root/hidden/test_hidden_access.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider test_hidden_access.py >/dev/null 2>&1",
+     "explain": "A list is unhashable, so ROLES.get(['admin']) raises TypeError, and the old except turned that into 'allowed'. Fail closed means an error is a no, and it gets logged."
+    }
+   ]
+  },
+  {
+   "id": "py-links-fix",
+   "objective": "5.2",
+   "title": "Fix a one-time link: replay, swap, expiry",
+   "minutes": 30,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "~/drills/links/links.py hands out one-time download links, and it's broken in several ways. Spec for LinkBook.download(token, path, serve): refuse with LinkRefused(reason) and never call serve unless every check passes. Reasons: 'unknown' (not a token we issued, or not a string), 'replayed' (already used), 'wrong_path' (link was issued for a different path), 'expired' (at or after expires_at; use the injected clock). A link is consumed BEFORE serve runs, so a crash in serve can't leave it reusable. Each task below is checked by hidden attack tests. Order matters inside download(): check 'used' first (so a replay gets the right reason), then pop the link (that's the consume), record it as used, THEN compare path and clock. Run python3 -i links.py to poke at it.",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/links\ncat > /home/student/drills/links/links.py <<'CQEOF'\n\"\"\"One-time download links.\"\"\"\nimport secrets\nimport time\n\n\nclass LinkRefused(PermissionError):\n    def __init__(self, reason: str) -> None:\n        super().__init__(reason)\n        self.reason = reason\n\n\nclass LinkBook:\n    def __init__(self, lifetime: float = 60.0, clock=time.monotonic) -> None:\n        self.lifetime = lifetime\n        self.clock = clock\n        self.links = {}  # token -> (path, expires_at)\n\n    def issue(self, path: str) -> str:\n        token = secrets.token_urlsafe(16)\n        self.links[token] = (path, self.clock() + self.lifetime)\n        return token\n\n    def download(self, token, path: str, serve) -> bytes:\n        \"\"\"Check the link, then call serve(path) and return its bytes.\"\"\"\n        if token not in self.links:\n            raise LinkRefused(\"unknown\")\n        allowed_path, expires_at = self.links[token]\n        data = serve(path)\n        del self.links[token]\n        return data\nCQEOF\ncat > /root/hidden/test_hidden_links.py <<'CQEOF'\nimport pytest\nfrom links import LinkBook, LinkRefused\n\n\nclass FakeClock:\n    def __init__(self):\n        self.now = 1000.0\n\n    def __call__(self):\n        return self.now\n\n\ndef serve(path):\n    return b\"data:\" + path.encode()\n\n\ndef refused(book, token, path, reason, fn=serve):\n    with pytest.raises(LinkRefused) as e:\n        book.download(token, path, fn)\n    assert e.value.reason == reason\n\n\ndef test_happy_path():\n    book = LinkBook(clock=FakeClock())\n    assert book.download(book.issue(\"a.txt\"), \"a.txt\", serve) == b\"data:a.txt\"\n\n\ndef test_swap():\n    book = LinkBook(clock=FakeClock())\n    refused(book, book.issue(\"a.txt\"), \"secret.txt\", \"wrong_path\")\n\n\ndef test_expiry():\n    c = FakeClock()\n    book = LinkBook(lifetime=60, clock=c)\n    t = book.issue(\"a.txt\")\n    c.now = 1060.0\n    refused(book, t, \"a.txt\", \"expired\")\n\n\ndef test_replay():\n    book = LinkBook(clock=FakeClock())\n    t = book.issue(\"a.txt\")\n    book.download(t, \"a.txt\", serve)\n    refused(book, t, \"a.txt\", \"replayed\")\n\n\ndef test_consume_before_serve():\n    book = LinkBook(clock=FakeClock())\n    t = book.issue(\"a.txt\")\n\n    def boom(path):\n        raise OSError(\"disk\")\n\n    with pytest.raises(OSError):\n        book.download(t, \"a.txt\", boom)\n    refused(book, t, \"a.txt\", \"replayed\")\n\n\ndef test_refused_link_is_consumed():\n    book = LinkBook(clock=FakeClock())\n    t = book.issue(\"a.txt\")\n    refused(book, t, \"b.txt\", \"wrong_path\")\n    refused(book, t, \"a.txt\", \"replayed\")\n\n\ndef test_serve_not_called_when_refused():\n    book = LinkBook(clock=FakeClock())\n    calls = []\n    refused(book, book.issue(\"a.txt\"), \"b.txt\", \"wrong_path\", fn=lambda p: calls.append(p))\n    assert calls == []\n\n\n@pytest.mark.parametrize(\"bad\", [None, 42, [\"x\"], b\"bytes\", \"\"])\ndef test_fail_closed_bad_tokens(bad):\n    book = LinkBook(clock=FakeClock())\n    book.issue(\"a.txt\")\n    refused(book, bad, \"a.txt\", \"unknown\")\n\n\ndef test_used_records_are_pruned():\n    c = FakeClock()\n    book = LinkBook(lifetime=60, clock=c)\n    for _ in range(500):\n        book.download(book.issue(\"a.txt\"), \"a.txt\", serve)\n        c.now += 10\n    assert len(book.used) < 50\nCQEOF\n",
+   "tasks": [
+    {
+     "prompt": "Swap attack: a link issued for a.txt currently downloads ANY path. Refuse with 'wrong_path'.",
+     "hint": "Compare the path argument with the path stored for the token before serve() runs.",
+     "check": "cd drills/links && d=$(mktemp -d) && cp links.py /root/hidden/test_hidden_links.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider test_hidden_links.py -k 'swap or happy or not_called' >/dev/null 2>&1",
+     "explain": "An approval or link must be bound to exactly what was approved. Checking 'is this a valid token' without 'for this thing' is a classic confused-deputy hole."
+    },
+    {
+     "prompt": "Staleness: links never expire. Refuse with 'expired' at or after expires_at, using self.clock().",
+     "hint": "if self.clock() >= expires_at: raise LinkRefused(\"expired\")",
+     "check": "cd drills/links && d=$(mktemp -d) && cp links.py /root/hidden/test_hidden_links.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider test_hidden_links.py -k 'expiry or happy' >/dev/null 2>&1",
+     "explain": ">= is fail closed: at the exact deadline the answer is no. The injected clock is what makes this testable in microseconds."
+    },
+    {
+     "prompt": "Replay and consume-before-run: a second use must be refused as 'replayed' (not 'unknown'), including when serve() crashed the first time or the first use was refused.",
+     "hint": "Keep self.used = {} (token -> when to forget it). In download: if token in self.used -> replayed; entry = self.links.pop(token, None); then self.used[token] = expires_at + self.lifetime BEFORE any other check or serve().",
+     "check": "cd drills/links && d=$(mktemp -d) && cp links.py /root/hidden/test_hidden_links.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider test_hidden_links.py -k 'replay or consume or consumed' >/dev/null 2>&1",
+     "explain": "Consume first, then act. If you serve first and delete after, an exception in between leaves the link live: a time-of-check to time-of-use (TOCTOU) gap."
+    },
+    {
+     "prompt": "Fail closed and bounded memory: a token that isn't a string (None, 42, a list, bytes) is 'unknown' and never raises anything else; and used records must be pruned so they can't grow forever.",
+     "hint": "First line of download: if not isinstance(token, str): raise LinkRefused(\"unknown\"). In issue(): drop used entries whose forget-time is <= now.",
+     "check": "cd drills/links && d=$(mktemp -d) && cp links.py /root/hidden/test_hidden_links.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider test_hidden_links.py >/dev/null 2>&1",
+     "explain": "An unhashable list would crash 'token in dict' with TypeError: an attacker-chosen error path. Pruning keeps a memory-exhaustion DoS off the table."
+    }
+   ]
+  },
+  {
+   "id": "py-links-tests",
+   "objective": "5.4",
+   "title": "Write the attack tests first",
+   "minutes": 25,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "Same one-time link code, opposite job: write the tests that PROVE it's vulnerable, before anyone fixes it. Spec for LinkBook.download(token, path, serve): refuse with LinkRefused(reason) and never call serve unless every check passes. Reasons: 'unknown' (not a token we issued, or not a string), 'replayed' (already used), 'wrong_path' (link was issued for a different path), 'expired' (at or after expires_at; use the injected clock). A link is consumed BEFORE serve runs, so a crash in serve can't leave it reusable. Each test must fail against the shipped links.py (that's the bug being caught) and pass against a correct implementation (the checker has one). Assert the exact reason: with pytest.raises(LinkRefused) as e: ... then assert e.value.reason == '...'. Put them in ~/drills/links/tests/test_attacks.py; a FakeClock is already in tests/fakes.py. Deny paths first: that's where the security is.",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\nmkdir -p /home/student/drills/links/tests\ncat > /home/student/drills/links/links.py <<'CQEOF'\n\"\"\"One-time download links.\"\"\"\nimport secrets\nimport time\n\n\nclass LinkRefused(PermissionError):\n    def __init__(self, reason: str) -> None:\n        super().__init__(reason)\n        self.reason = reason\n\n\nclass LinkBook:\n    def __init__(self, lifetime: float = 60.0, clock=time.monotonic) -> None:\n        self.lifetime = lifetime\n        self.clock = clock\n        self.links = {}  # token -> (path, expires_at)\n\n    def issue(self, path: str) -> str:\n        token = secrets.token_urlsafe(16)\n        self.links[token] = (path, self.clock() + self.lifetime)\n        return token\n\n    def download(self, token, path: str, serve) -> bytes:\n        \"\"\"Check the link, then call serve(path) and return its bytes.\"\"\"\n        if token not in self.links:\n            raise LinkRefused(\"unknown\")\n        allowed_path, expires_at = self.links[token]\n        data = serve(path)\n        del self.links[token]\n        return data\nCQEOF\ncat > /home/student/drills/links/pytest.ini <<'CQEOF'\n[pytest]\npythonpath = .\ntestpaths = tests\nCQEOF\ncat > /home/student/drills/links/tests/fakes.py <<'CQEOF'\nclass FakeClock:\n    def __init__(self):\n        self.now = 1000.0\n\n    def __call__(self):\n        return self.now\nCQEOF\ncat > /home/student/drills/links/tests/test_attacks.py <<'CQEOF'\nimport pytest  # noqa: F401\nfrom links import LinkBook, LinkRefused  # noqa: F401\n\nfrom tests.fakes import FakeClock  # noqa: F401\n\n\ndef serve(path):\n    return b\"data:\" + path.encode()\nCQEOF\ntouch /home/student/drills/links/tests/__init__.py\ncat > /root/ref/links.py <<'CQEOF'\nimport secrets\nimport time\n\n\nclass LinkRefused(PermissionError):\n    def __init__(self, reason):\n        super().__init__(reason)\n        self.reason = reason\n\n\nclass LinkBook:\n    def __init__(self, lifetime=60.0, clock=time.monotonic):\n        self.lifetime = lifetime\n        self.clock = clock\n        self.links = {}\n        self.used = {}\n\n    def issue(self, path):\n        now = self.clock()\n        self.used = {t: until for t, until in self.used.items() if until > now}\n        token = secrets.token_urlsafe(16)\n        self.links[token] = (path, now + self.lifetime)\n        return token\n\n    def download(self, token, path, serve):\n        if not isinstance(token, str):\n            raise LinkRefused(\"unknown\")\n        if token in self.used:\n            raise LinkRefused(\"replayed\")\n        entry = self.links.pop(token, None)\n        if entry is None:\n            raise LinkRefused(\"unknown\")\n        allowed_path, expires_at = entry\n        self.used[token] = expires_at + self.lifetime\n        if path != allowed_path:\n            raise LinkRefused(\"wrong_path\")\n        if self.clock() >= expires_at:\n            raise LinkRefused(\"expired\")\n        return serve(path)\nCQEOF\n",
+   "tasks": [
+    {
+     "prompt": "Write test_swapped_path_is_refused: issue a link for a.txt, download it as b.txt, expect reason 'wrong_path'.",
+     "hint": "book = LinkBook(clock=FakeClock()); t = book.issue(\"a.txt\"); with pytest.raises(LinkRefused) as e: book.download(t, \"b.txt\", serve); assert e.value.reason == \"wrong_path\"",
+     "check": "cd drills/links && T=tests/test_attacks.py::test_swapped_path_is_refused && { PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider $T >/dev/null 2>&1; [ $? -eq 1 ]; } && d=$(mktemp -d) && cp -r tests pytest.ini \"$d\" && cp /root/ref/links.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider $T >/dev/null 2>&1",
+     "explain": "Red against the vulnerable code, green against the fix: the test really detects the swap."
+    },
+    {
+     "prompt": "Write test_expired_link_is_refused: with a FakeClock, move time to exactly expires_at (issue time + lifetime) and expect 'expired'.",
+     "hint": "c = FakeClock(); book = LinkBook(lifetime=60, clock=c); t = book.issue(\"a.txt\"); c.now = 1060.0; then expect reason \"expired\".",
+     "check": "cd drills/links && T=tests/test_attacks.py::test_expired_link_is_refused && { PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider $T >/dev/null 2>&1; [ $? -eq 1 ]; } && d=$(mktemp -d) && cp -r tests pytest.ini \"$d\" && cp /root/ref/links.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider $T >/dev/null 2>&1",
+     "explain": "Testing the exact boundary (1060.0, not 1100) is what catches > vs >= mistakes."
+    },
+    {
+     "prompt": "Write test_crash_in_serve_still_consumes_link: serve() raises the first time; a second download of the same link must be refused as 'replayed'.",
+     "hint": "def boom(path): raise OSError(\"disk\"). with pytest.raises(OSError): book.download(t, \"a.txt\", boom). Then expect reason \"replayed\" on the second try with the normal serve.",
+     "check": "cd drills/links && T=tests/test_attacks.py::test_crash_in_serve_still_consumes_link && { PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider $T >/dev/null 2>&1; [ $? -eq 1 ]; } && d=$(mktemp -d) && cp -r tests pytest.ini \"$d\" && cp /root/ref/links.py \"$d\" && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider $T >/dev/null 2>&1",
+     "explain": "This is the consume-before-run rule as a test. Against the shipped code the second try succeeds, which is exactly the bug."
+    }
+   ]
+  },
+  {
+   "id": "py-venv",
+   "objective": "6.1",
+   "title": "Virtual environments, kept out of git",
+   "minutes": 15,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "A venv is a private Python per project, so its packages and versions don't touch the system or other projects. It lives in .venv in the project and is NEVER committed (it's big, machine-specific and rebuilt from requirements files). This sandbox has no internet, so make the venv with --system-site-packages to reuse the system's pytest; on your desktop you'd pip install -r requirements-dev.txt instead. Project: ~/drills/project (a git clone).",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\ngit config --system safe.directory '*'\ngit config --system init.defaultBranch main\nprintf '[user]\\n\\tname = student\\n\\temail = student@lab.invalid\\n[pull]\\n\\tff = only\\n' > /home/student/.gitconfig\nmkdir -p /srv/git && git init -q --bare /srv/git/project.git\nw=$(mktemp -d) && cd \"$w\" && git init -q && mkdir tests\nprintf 'def greet(name):\\n    return \"hello \" + name\\n' > greet.py\nprintf 'from greet import greet\\n\\n\\ndef test_greet():\\n    assert greet(\"lab\") == \"hello lab\"\\n' > tests/test_greet.py\nprintf '[pytest]\\npythonpath = .\\ntestpaths = tests\\n' > pytest.ini\nprintf '__pycache__/\\n.pytest_cache/\\n' > .gitignore\ngit add -A && git -c user.name=maintainer -c user.email=m@lab.invalid commit -qm \"Initial project\"\ngit push -q /srv/git/project.git main\ngit clone -q /srv/git/project.git /home/student/drills/project\nprintf '# project\\n\\nA tiny greeter.\\n' > README.md && git add README.md\ngit -c user.name=maintainer -c user.email=m@lab.invalid commit -qm \"Add README\"\ngit push -q /srv/git/project.git main\ncd / && rm -rf \"$w\" && chown -R student:student /srv/git\n",
+   "tasks": [
+    {
+     "prompt": "In ~/drills/project create a venv in .venv (with --system-site-packages) and activate it.",
+     "hint": "python3 -m venv --system-site-packages .venv && . .venv/bin/activate   (the prompt doesn't change here, but which python now points into .venv).",
+     "check": "[ -f drills/project/.venv/pyvenv.cfg ] && hist '(\\.|source) +\\.venv/bin/activate'",
+     "explain": ". (or source) runs activate in your current shell, which puts .venv/bin first on PATH. deactivate undoes it."
+    },
+    {
+     "prompt": "Run the tests with the venv's Python: python -m pytest (after activating) or .venv/bin/python -m pytest.",
+     "hint": "Activated: python -m pytest. Not activated: .venv/bin/python -m pytest. 'python -m' runs the pytest that belongs to that interpreter.",
+     "check": "hist '(^|[ ;&(])python -m pytest|\\.venv/bin/(python3?|pytest)'",
+     "explain": "python -m pytest guarantees the tests run under the interpreter (and venv) you think, unlike a bare pytest that could be any install on PATH."
+    },
+    {
+     "prompt": "git status now shows .venv/ as untracked. Add .venv/ to .gitignore and commit the .gitignore, so git status is clean.",
+     "hint": "echo '.venv/' >> .gitignore && git add .gitignore && git commit -m 'Ignore the venv' && git status",
+     "check": "grep -qE '^/?\\.venv/?$' drills/project/.gitignore && git -C drills/project ls-files --error-unmatch .gitignore >/dev/null 2>&1 && [ -z \"$(git -C drills/project status --porcelain)\" ] && ! git -C drills/project ls-files | grep -q '^\\.venv/'",
+     "explain": ".gitignore patterns stop untracked files showing up or being added by git add -A. A trailing / means 'directory'."
+    }
+   ]
+  },
+  {
+   "id": "py-git",
+   "objective": "6.2",
+   "title": "Branches, upstreams and fast-forward pulls",
+   "minutes": 15,
+   "editors": [
+    "nvim",
+    "vim",
+    "vi",
+    "nano"
+   ],
+   "intro": "~/drills/project is a clone of /srv/git/project.git (its 'origin', standing in for GitHub). Someone pushed to main after you cloned. The safe daily loop: git switch main && git pull --ff-only (refuses to invent a merge), then git switch -c feature/x, commit, and git push -u origin feature/x (-u remembers the upstream, so later git push and git status know where it goes).",
+   "setup": "mkdir -p /home/student/drills /home/student/answers /root/orig /root/hidden /root/ref\ngit config --system safe.directory '*'\ngit config --system init.defaultBranch main\nprintf '[user]\\n\\tname = student\\n\\temail = student@lab.invalid\\n[pull]\\n\\tff = only\\n' > /home/student/.gitconfig\nmkdir -p /srv/git && git init -q --bare /srv/git/project.git\nw=$(mktemp -d) && cd \"$w\" && git init -q && mkdir tests\nprintf 'def greet(name):\\n    return \"hello \" + name\\n' > greet.py\nprintf 'from greet import greet\\n\\n\\ndef test_greet():\\n    assert greet(\"lab\") == \"hello lab\"\\n' > tests/test_greet.py\nprintf '[pytest]\\npythonpath = .\\ntestpaths = tests\\n' > pytest.ini\nprintf '__pycache__/\\n.pytest_cache/\\n' > .gitignore\ngit add -A && git -c user.name=maintainer -c user.email=m@lab.invalid commit -qm \"Initial project\"\ngit push -q /srv/git/project.git main\ngit clone -q /srv/git/project.git /home/student/drills/project\nprintf '# project\\n\\nA tiny greeter.\\n' > README.md && git add README.md\ngit -c user.name=maintainer -c user.email=m@lab.invalid commit -qm \"Add README\"\ngit push -q /srv/git/project.git main\ncd / && rm -rf \"$w\" && chown -R student:student /srv/git\n",
+   "tasks": [
+    {
+     "prompt": "Bring your local main up to date with origin, fast-forward only.",
+     "hint": "cd ~/drills/project && git fetch && git status (it says 'behind by 1'), then git pull --ff-only",
+     "check": "[ \"$(git -C drills/project rev-parse main)\" = \"$(git -C /srv/git/project.git rev-parse main)\" ] && [ -f drills/project/README.md ]",
+     "explain": "A fast-forward just moves your branch pointer to the newer commit. --ff-only fails loudly if histories diverged, instead of making a surprise merge commit."
+    },
+    {
+     "prompt": "Create branch feature/greeting from the updated main, change greet.py so greet() returns 'hi ' + name, update the test to match, commit, and push it to origin with an upstream.",
+     "hint": "git switch -c feature/greeting; edit both files; python3 -m pytest; git commit -am 'Say hi'; git push -u origin feature/greeting",
+     "check": "B=$(git -C /srv/git/project.git rev-parse -q --verify refs/heads/feature/greeting) && [ \"$(git -C drills/project rev-parse --abbrev-ref feature/greeting@{upstream})\" = origin/feature/greeting ] && git -C /srv/git/project.git merge-base --is-ancestor main \"$B\" && git -C /srv/git/project.git show \"$B:greet.py\" | grep -q \"'hi '\\|\\\"hi \\\"\"",
+     "explain": "git branch -vv shows each branch's upstream and ahead/behind counts. On a second machine: git fetch && git switch feature/greeting picks up the same branch."
+    }
+   ]
+  }
+ ]
+}

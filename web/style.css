@@ -61,6 +61,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   border: 1px solid var(--line); color: var(--muted); }
 .chip.acc { border-color: var(--accent); color: var(--accent); }
 .question { font-size: 1.05rem; white-space: pre-wrap; margin: 4px 0 6px; }
+.question pre.code { font: .9rem/1.45 var(--mono); background: var(--panel2); padding: 8px 10px; border-radius: 6px;
+  overflow-x: auto; white-space: pre; tab-size: 4; margin: 6px 0; }
 .instr { font-size: .85rem; color: var(--muted); margin-bottom: 12px; }
 
 .opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 6px 0;

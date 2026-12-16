@@ -73,7 +73,7 @@ policy or a hostname added without an Access app, still ends in a 403 at layer 3
 
 ## Checks on every push
 
-CI (`.github/workflows/ci.yml`) runs pytest (100 tests, including the Access fail-closed
+CI (`.github/workflows/ci.yml`) runs pytest (108 tests, including the Access fail-closed
 matrix and the request-gate tests), ruff with the bandit security rules, and a gitleaks
 scan of the full git history. Actions are pinned by commit SHA, and the gitleaks download
 is checksum-verified.
@@ -94,6 +94,14 @@ is checksum-verified.
 | Lab editor picker | The editor name comes from the browser and ends up on a container command line. | Fixed allowlist (`nvim`, `vim`, `vi`, `nano`), checked again against the lab's own list; anything else refused (`tests/test_editors.py`). |
 | Type-the-command items | Free text from the user and from the Writer model. | Capped at 300 characters, never executed, only compared as strings, shown with `textContent` only. |
 | Outside practice exam log | New file in the data folder. | Validated values, written mode 600 like the history file. |
+
+## Review notes, 2026-12-16 (v1.7 additions)
+
+| Change | Risk considered | Control |
+|---|---|---|
+| Lab image 3 adds python3, pytest, PyYAML, git, make and ruff | A tampered package entering the image at build time. | apt packages come from Ubuntu's signed archive; ruff is installed with `pip --require-hashes --no-deps --only-binary=:all:` against SHA-256 hashes checked on PyPI, same version as CI (`tests/test_python_pack.py` keeps them in step). The container still runs with no network and dropped capabilities. |
+| Code blocks in items | Model-written text rendered in a new element. | Split on fences and inserted as text nodes only (`textContent`), never HTML; checked with an `<img onerror>` payload in a browser. |
+| `related` field in packs | Malformed pack data. | Must map this pack's objectives to strings, or the pack is refused with PackError. |
 
 ## Reporting a problem
 

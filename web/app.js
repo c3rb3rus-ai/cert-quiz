@@ -29,6 +29,17 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 
+// Item text with ``` fenced code shown as a code block (spot-the-bug items).
+// Text only: every part becomes a text node, never HTML.
+function qtext(text) {
+  return String(text || "").split(/```[a-z0-9]*\n?/i).map((part, i) =>
+    i % 2 ? h("pre", { class: "code", text: part.replace(/\n$/, "") }) : part);
+}
+
+function question(text, style) {
+  return h("div", { class: "question", style }, qtext(text));
+}
+
 function store(k, v) {
   // localStorage: the token survives tab closes on this device (it is also in your bookmark)
   try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }
@@ -401,7 +412,7 @@ async function nextItem() {
     h("div", { class: "row" }, h("b", { text: `Item ${r.index} of ${r.n}` }), h("span", { class: "spacer" }),
       h("button", { class: "btn", type: "button", text: "End session", onclick: endQuiz })),
     h("div", { class: "card" }, itemHeader(item),
-      h("div", { class: "question", text: item.question }),
+      question(item.question),
       h("div", { class: "instr", text: item.instructions }),
       w.el,
       h("div", { class: "row", style: "margin-top:12px" }, submit, skip)),
@@ -606,7 +617,7 @@ function runExam(st) {
       h("div", { class: "row" }, h("b", { text: `Question ${i + 1} of ${N}` }), h("span", { class: "spacer" }), flagBtn,
         h("button", { class: "btn", type: "button", text: "Review all", onclick: reviewScreen })),
       h("div", { class: "card" }, itemHeader(item),
-        h("div", { class: "question", text: item.question }),
+        question(item.question),
         h("div", { class: "instr", text: item.instructions }),
         w.el,
         h("div", { class: "row", style: "margin-top:12px" }, orderBtn, clearBtn, status)),
@@ -670,7 +681,7 @@ function reportView(rep, items) {
     list.replaceChildren(...(rs.length ? rs.map(r => h("details", { class: "card" },
       h("summary", {}, h("b", { text: `Q${r.n} ` }), `${r.objective} · ${INFO.type_names[r.type]} · `,
         h("span", { class: r.score >= 1 ? "pass" : "fail", text: `${Math.round(r.score * 100)}%` }), r.flagged ? " · ⚑" : ""),
-      h("div", { class: "question", text: r.question, style: "margin-top:10px" }),
+      question(r.question, "margin-top:10px"),
       h("div", { class: "small" }, `Your answer: ${r.your_answer || "none"} · Key: ${r.correct_answer}`),
       h("div", { class: "expl", text: r.explanation.join("\n") }),
       r.dispute ? h("p", { class: "small", text: r.dispute }) : null))
@@ -781,6 +792,7 @@ function guideItem(o, idx) {
     h("summary", {}, h("b", { text: `${o.objective} ` }), o.text, h("span", { class: "small muted", text: ` · ${status}` })),
     h("p", { class: "small muted", text: `${o.domain_name} · ${o.answered} answered · ${o.unseen_topics}/${o.total_topics} topics not seen yet` }),
     o.weak_topics.length ? h("p", {}, h("b", { text: "Weak topics: " }), o.weak_topics.join("; ")) : null,
+    o.related ? h("p", {}, h("b", { text: "Related exam objective: " }), o.related) : null,
     o.read.length ? h("div", {}, h("b", { text: "Read" }), h("ul", {}, o.read.map(x => h("li", { text: x })))) : null,
     o.terminal_labs && o.terminal_labs.length ? h("div", {}, h("b", { text: "Sandbox labs (auto-checked, in a container)" }),
       h("div", { class: "row" }, o.terminal_labs.map(l => h("button", { class: "btn" + (l.done ? "" : " primary"), type: "button",
@@ -790,7 +802,7 @@ function guideItem(o, idx) {
     o.misses.length ? h("div", {}, h("b", { text: `Your misses (${o.misses.length})` }),
       o.misses.map(x => h("details", { class: "card", style: "background:var(--panel2)" },
         h("summary", { class: "small", text: `${x.date} · ${x.status} · ${x.concept || x.topic}` }),
-        h("div", { class: "question", text: x.question, style: "margin-top:8px" }),
+        question(x.question, "margin-top:8px"),
         h("div", { class: "small", text: `You: ${x.your_answer || "none"} · Key: ${x.correct_answer}` }),
         h("div", { class: "expl", text: x.explanation.join("\n") })))) : null,
     h("div", { class: "row", style: "margin-top:10px" }, quizBtn, notesBtn));

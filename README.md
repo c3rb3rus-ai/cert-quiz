@@ -2,7 +2,7 @@
 
 A private certification-exam quiz partner that runs on **your own local LLMs**. Nothing leaves your network.
 
-It ships with a CompTIA Security+ SY0-701 pack, a hands-on Linux Fundamentals pack and a hands-on Text Editors pack (Neovim, Vim, minimal vi, nano, VS Code). Other exams are just another JSON file in `packs/`.
+It ships with a CompTIA Security+ SY0-701 pack, a hands-on Linux Fundamentals pack, a hands-on Text Editors pack (Neovim, Vim, minimal vi, nano, VS Code) and a hands-on Secure Python Dev pack (formats and whitespace, pytest TDD, hashing, approval and token attacks). Other exams are just another JSON file in `packs/`.
 
 ## At a glance
 
@@ -12,7 +12,7 @@ It ships with a CompTIA Security+ SY0-701 pack, a hands-on Linux Fundamentals pa
 | **Why** | Commercial question banks run out and don't adapt. Local models make unlimited items without sending study data to a third party. |
 | **Stack** | Python 3 standard library only (the app has zero runtime dependencies), vanilla JS front end, rootless podman for labs, systemd, Cloudflare Tunnel + Access. |
 | **Status** | In daily use for Security+ SY0-701 prep. Reachable from a phone anywhere, behind three layers of access control. |
-| **Evidence** | 100 tests, CI on every push (pytest, ruff with security rules, gitleaks over full history), [threat model](SECURITY.md), [glossary](GLOSSARY.md). |
+| **Evidence** | 108 tests, CI on every push (pytest, ruff with security rules, gitleaks over full history), [threat model](SECURITY.md), [glossary](GLOSSARY.md). |
 
 ```mermaid
 flowchart LR
@@ -40,7 +40,7 @@ flowchart LR
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt ruff
-python3 -m pytest          # 100 tests, about 5 seconds
+python3 -m pytest          # 108 tests, about 5 seconds
 ruff check .
 ln -sf ../../scripts/pre-commit .git/hooks/pre-commit   # run the same checks before each commit
 ```
@@ -65,8 +65,10 @@ ln -sf ../../scripts/pre-commit .git/hooks/pre-commit   # run the same checks be
 - **Spaced review.** Misses and low ratings come back after 1, 3 and 7 days and retire after the 7-day step.
 - **Readiness score.** One number that moves after every quiz, review and exam: exam-weighted mastery per domain, with untested objectives counted as weak and the score held down by your weakest domain. "Ready" means 85%+ in every domain with 20+ graded items each, after a baseline exam. It also gives a time-to-ready range from your daily study minutes and your measured improvement rate (an assumed rate, labelled low confidence, until about a week of sessions exists) and checks it against your exam date.
 - **Adaptive study guide.** Only what you haven't mastered, ranked by exam weight x weakness: weak topics, your misses (wrong or rated 1-3) with explanations the checker agreed with, where to read each objective, a hands-on lab task, and optional short notes written by one model and fact-checked by the other. Rebuilt from your history every time; mastered objectives drop off.
-- **Hands-on terminal labs.** A real bash shell in a throwaway container (no network), in the browser or the terminal. Each lab sets up a scenario (a planted SUID backdoor, an auth log with a password-spraying attack, a tampered download...), you do the tasks, and check scripts grade the result. A finished lab counts toward readiness like a graded item (full credit without hints, 75% with). The Linux pack has 12 labs (44 tasks); the SY0-701 pack has 3.
-- **Type-the-command items.** The Linux and Editors packs also ask you to type the command itself (graded against accepted forms; spacing doesn't matter, case and quotes do).
+- **Hands-on terminal labs.** A real bash shell in a throwaway container (no network), in the browser or the terminal. Each lab sets up a scenario (a planted SUID backdoor, an auth log with a password-spraying attack, a tampered download...), you do the tasks, and check scripts grade the result. A finished lab counts toward readiness like a graded item (full credit without hints, 75% with). The Linux pack has 15 labs; the Secure Python Dev pack has 13 (write the failing test, fix the TabError, close a replay hole); the Editors pack has 8; the SY0-701 pack has 3.
+- **Spot-the-bug items.** Code in an item (inside ``` fences) is shown as a monospaced block with its indentation intact, so the Python pack can ask which line is the flaw.
+- **Related exam objectives.** A pack can link its objectives to another exam's (the Python pack points each one at the Security+ objective it reinforces); the study guide shows the link.
+- **Type-the-command items.** The Linux, Editors and Python packs also ask you to type the command itself (graded against accepted forms; spacing doesn't matter, case and quotes do).
 - **Outside practice exams.** Log MeasureUp or other human-written practice exam scores (`--log-practice MeasureUp 82`, or the Study guide page) to see them next to readiness.
 - **Timer.** `--timer 20` puts a countdown on any session and compares your pace with the real exam's.
 - **Exam simulation.** Prepare a full exam in advance (`--prepare-exam`, resumable, regenerates items the checker disputes), then take it like the real thing: PBQs first, flag for review, jump between questions, one timer, no feedback until you submit, then a domain breakdown, a rough scaled-score estimate and a walkthrough of what you missed.

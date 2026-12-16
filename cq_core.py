@@ -19,7 +19,7 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 DEFAULT_PACK = "sy0-701"
 ROOT = Path(__file__).resolve().parent
 PACKS_DIR = ROOT / "packs"
@@ -71,6 +71,10 @@ def load_pack(name: str) -> None:
             if bad or not isinstance(lab.get("editors", []), list):
                 raise PackError(f"Pack error: terminal lab {lab.get('id')} lists unknown editors {bad}; "
                                 f"known: {', '.join(EDITORS)}")
+        related = p.get("related", {})
+        if not isinstance(related, dict) or any(o not in objectives or not isinstance(t, str)
+                                                for o, t in related.items()):
+            raise PackError("Pack error: 'related' must map this pack's objectives to text")
     except (KeyError, TypeError, AttributeError) as e:
         raise PackError(f"Pack error in {name}: missing or malformed field {e}")
     p["exam"] = {**EXAM_DEFAULTS, **p.get("exam", {})}
@@ -1503,6 +1507,7 @@ def study_guide(hist: list[dict] | None = None) -> dict:
             "weak_topics": weak_topics[:6], "unseen_topics": len(unseen), "total_topics": len(topics),
             "misses": misses.get(o, [])[:8],
             "read": [f"{x['name']}: {x['pointer'].format(objective=o)}" for x in PACK.get("resources", [])],
+            "related": PACK.get("related", {}).get(o),
             "lab": PACK.get("labs", {}).get(o), "notes": notes.get(o),
             "terminal_labs": [x for x in labs_done if x["objective"] == o]})
     items.sort(key=lambda x: -x["priority"])
@@ -1580,6 +1585,8 @@ def guide_markdown(g: dict, r: dict | None = None) -> str:
               + f", {o['answered']} answered, {o['unseen_topics']}/{o['total_topics']} topics not seen yet.", ""]
         if o["weak_topics"]:
             L += ["Weak topics: " + "; ".join(o["weak_topics"]), ""]
+        if o.get("related"):
+            L += ["Related exam objective: " + o["related"], ""]
         if o["read"]:
             L += ["Read: " + " | ".join(o["read"]), ""]
         if o["lab"]:

@@ -30,7 +30,7 @@ from pathlib import Path
 
 from cq_core import EDITORS
 
-IMAGE = "cert-quiz-lab:2"   # bump when labs/Containerfile changes, so --lab-build is required
+IMAGE = "cert-quiz-lab:3"   # bump when labs/Containerfile changes, so --lab-build is required
 LABEL = "cert-quiz=lab"
 CONTAINERFILE_DIR = Path(__file__).resolve().parent / "labs"
 IDLE_MINUTES = 30

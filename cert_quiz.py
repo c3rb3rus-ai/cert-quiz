@@ -358,6 +358,8 @@ def print_guide(g: dict, top: int = 6) -> None:
               f"{o['unseen_topics']}/{o['total_topics']} topics not seen")
         if o["weak_topics"]:
             print(wrap("Weak topics: " + "; ".join(o["weak_topics"]), "  "))
+        if o.get("related"):
+            print(wrap("Related exam objective: " + o["related"], "  "))
         for x in o["read"]:
             print(wrap("Read: " + x, "  "))
         for tl in o.get("terminal_labs", []):

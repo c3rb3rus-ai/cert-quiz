@@ -1,0 +1,7 @@
+# ruff for the Secure Python Dev labs, installed into /opt/ruff in the lab image.
+# Same version as CI. pip --require-hashes refuses any file whose SHA-256 differs,
+# so a swapped or tampered wheel on the index can't get into the image.
+# Hashes checked against https://pypi.org/pypi/ruff/0.16.9/json on 2026-12-16.
+ruff==0.16.9 \
+    --hash=sha256:a21713e629d3e5bdb2f5c2def1cc7f04f47fa8e1a7eb0571b4a28e1da64bc728 \
+    --hash=sha256:b3f951b14d865d5952c89d40a5ca07e87abe24fa5453299878411e127748fb1c

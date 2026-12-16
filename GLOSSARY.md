@@ -14,6 +14,8 @@ Settled 2026-12-07 (glossary round 1).
 - **Topic**: one testable fact or skill listed under an objective. The Writer draws items from topics.
 - **Item**: one generated, checked question: multiple choice, multi-select or PBQ. "Question" is fine in the UI; code and tests say item.
 - **Command item**: an item answered by typing a command (packs opt in with `item_types`). Graded against an accepted list after normalizing spaces; case and quotes count.
+- **Spot-the-bug item**: a multiple-choice item that shows a short code snippet (in ``` fences) and asks which line is the flaw or which change fixes it.
+- **Related exam objective**: a link from a pack objective to an objective in another exam (for example Python 5.2 to Security+ 2.4), shown in the study guide. Packs set it in `related`.
 - **PBQ**: performance-based item (ordering, matching, table, multi-part). It can earn partial credit.
 - **Study guide**: the per-objective notes, resources and labs shown in the Study guide tab or with `--guide`.
 
