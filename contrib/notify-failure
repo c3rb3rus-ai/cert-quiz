@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Sends one push notification through ntfy when a cert-quiz service fails.
+# Called by cert-quiz-alert@.service (user) and cert-quiz-alert-system@.service (system),
+# which the services start through OnFailure=. Usage: notify-failure UNIT
+#
+# Settings (alert.env): NTFY_URL (e.g. http://ntfy-host:2586), NTFY_TOPIC, NTFY_TOKEN_FILE.
+# The token is a plain file (mode 600), NOT a TPM-sealed credential on purpose: the alert
+# must still work when the TPM is reset, which is exactly when the services fail.
+# It can only publish to one topic (ntfy write-only access), so it is low value.
+#
+# The message carries only the unit name, host and time, never log lines (logs could hold
+# secrets). At most one alert per unit every 30 minutes, so a crash loop can't spam you.
+set -euo pipefail
+
+unit=${1:?usage: notify-failure UNIT}
+: "${NTFY_URL:?NTFY_URL not set}" "${NTFY_TOPIC:?NTFY_TOPIC not set}" "${NTFY_TOKEN_FILE:?NTFY_TOKEN_FILE not set}"
+case "$NTFY_URL" in http://*|https://*) ;; *) echo "NTFY_URL must be http(s)" >&2; exit 2 ;; esac
+case "$unit" in *[!A-Za-z0-9@._:-]*) echo "bad unit name" >&2; exit 2 ;; esac
+
+state=${STATE_DIRECTORY:-${XDG_STATE_HOME:-$HOME/.local/state}/cert-quiz-alert}
+mkdir -p -m 700 "$state"
+stamp="$state/$unit.last"
+now=$(date +%s)
+if [[ -f $stamp ]] && (( now - $(<"$stamp") < ${ALERT_QUIET_SECONDS:-1800} )); then
+    echo "alert for $unit already sent recently; skipping"
+    exit 0
+fi
+
+token=$(<"$NTFY_TOKEN_FILE")
+curl -fsS --max-time 15 \
+    -H "Authorization: Bearer $token" \
+    -H "Title: $unit failed on $(hostname)" \
+    -H "Priority: high" \
+    -H "Tags: warning" \
+    -d "$unit failed at $(date '+%Y-%m-%d %H:%M %Z'). Check: journalctl -u $unit -n 50" \
+    "${NTFY_URL%/}/$NTFY_TOPIC" >/dev/null
+echo "$now" > "$stamp"
+echo "alert sent for $unit"

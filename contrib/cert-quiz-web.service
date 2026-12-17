@@ -6,6 +6,11 @@
 Description=cert-quiz web server (127.0.0.1:8765)
 After=network-online.target
 Wants=network-online.target
+# Push alert on failure (see "Failure alerts" in docs/remote-access.md). After 5 failed
+# starts in 10 minutes systemd stops retrying, so a dead service stays visibly failed.
+OnFailure=cert-quiz-alert@%n.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
 
 [Service]
 Type=simple

@@ -116,6 +116,30 @@ read -rs T && printf %s "$T" | sudo systemd-creds encrypt --name=tunnel-token - 
 systemctl --user restart cert-quiz-web && sudo systemctl restart cloudflared-cert-quiz
 ```
 
+## Failure alerts
+
+Both services start an alert unit when they fail (`OnFailure=`). It sends one ntfy push with the
+unit name, host and time (never log lines), at most once per unit every 30 minutes. After 5
+failed starts in 10 minutes systemd stops retrying and the unit stays `failed`.
+
+Needs an ntfy server and a token that can only publish to one topic (ntfy `wo` access). The
+token is a plain file on purpose: TPM-sealed credentials are exactly what breaks after a BIOS
+update, and the alert must still work then.
+
+```bash
+install -m 600 contrib/alert.env.example ~/.config/cert-quiz/alert.env   # then edit the 3 values
+read -rs T && (umask 077; printf %s "$T" > ~/.config/cert-quiz/ntfy-token) && unset T
+cp contrib/cert-quiz-alert@.service ~/.config/systemd/user/
+sed "s/YOURUSER/$USER/g" contrib/cert-quiz-alert-system@.service | sudo tee /etc/systemd/system/cert-quiz-alert-system@.service >/dev/null
+# Already-installed services get the alert through a drop-in (fresh installs from contrib/ have it built in):
+mkdir -p ~/.config/systemd/user/cert-quiz-web.service.d
+printf '[Unit]\nOnFailure=cert-quiz-alert@%%n.service\nStartLimitIntervalSec=600\nStartLimitBurst=5\n' > ~/.config/systemd/user/cert-quiz-web.service.d/alert.conf
+sudo mkdir -p /etc/systemd/system/cloudflared-cert-quiz.service.d
+printf '[Unit]\nOnFailure=cert-quiz-alert-system@%%n.service\nStartLimitIntervalSec=600\nStartLimitBurst=5\n' | sudo tee /etc/systemd/system/cloudflared-cert-quiz.service.d/alert.conf >/dev/null
+systemctl --user daemon-reload && sudo systemctl daemon-reload
+systemctl --user start cert-quiz-alert@test.service      # test push
+```
+
 ## Each new browser
 
 The browser stores the session token after you open the full `#t=` link once. A new browser or

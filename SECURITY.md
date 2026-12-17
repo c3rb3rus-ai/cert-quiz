@@ -103,6 +103,13 @@ is checksum-verified.
 | Code blocks in items | Model-written text rendered in a new element. | Split on fences and inserted as text nodes only (`textContent`), never HTML; checked with an `<img onerror>` payload in a browser. |
 | `related` field in packs | Malformed pack data. | Must map this pack's objectives to strings, or the pack is refused with PackError. |
 
+## Review notes, 2026-12-17 (failure alerts)
+
+| Change | Risk considered | Control |
+|---|---|---|
+| ntfy push when a service fails | A secret leaking into the alert, or alert spam. | The message carries only unit name, host and time, never logs. Unit names are checked against a safe character set and the URL must be http(s). One alert per unit per 30 minutes. |
+| ntfy token stored as a plain file | Theft of the token. | Mode 600, write-only access to one topic, so the worst case is fake alerts. Kept out of the TPM on purpose so alerts still work when the TPM is reset (the November outage). |
+
 ## Reporting a problem
 
 Please don't open a public issue for a security problem. Use GitHub's private

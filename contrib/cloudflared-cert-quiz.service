@@ -6,6 +6,11 @@
 Description=Cloudflare Tunnel for cert-quiz
 After=network-online.target
 Wants=network-online.target
+# Push alert on failure (see "Failure alerts" in docs/remote-access.md). After 5 failed
+# starts in 10 minutes systemd stops retrying, so a dead service stays visibly failed.
+OnFailure=cert-quiz-alert-system@%n.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
 
 [Service]
 Type=simple

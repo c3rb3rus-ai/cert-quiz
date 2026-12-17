@@ -1,0 +1,9 @@
+# Push alert when a cert-quiz USER service fails (cert-quiz-web.service has
+# OnFailure=cert-quiz-alert@%n.service). Install: see docs/remote-access.md, "Failure alerts".
+[Unit]
+Description=Alert: %i failed
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/cert-quiz/alert.env
+ExecStart=%h/Projects/cert-quiz/contrib/notify-failure %i

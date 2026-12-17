@@ -1,0 +1,12 @@
+# Push alert when the cloudflared-cert-quiz SYSTEM service fails (it has
+# OnFailure=cert-quiz-alert-system@%n.service). Runs as your normal user, not root, and reads
+# the same alert.env and token file. Install: see docs/remote-access.md, "Failure alerts";
+# the install step replaces YOURUSER with your login name.
+[Unit]
+Description=Alert: %i failed
+
+[Service]
+Type=oneshot
+User=YOURUSER
+EnvironmentFile=/home/YOURUSER/.config/cert-quiz/alert.env
+ExecStart=/home/YOURUSER/Projects/cert-quiz/contrib/notify-failure %i
