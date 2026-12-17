@@ -178,7 +178,7 @@
   "1.5": "In your own repos: open a YAML or Python file, :set list, and confirm .editorconfig is doing its job.",
   "1.7": "On a lab VM, practise sudoedit /etc/ssh/sshd_config, then sudo sshd -t before reloading sshd.",
   "3.1": "VS Code host lab: open the Keyboard Shortcuts Reference (Ctrl+K Ctrl+R). In a scratch file, rename a variable in 5 places with Ctrl+D, comment a block with Ctrl+/, and jump to a line with Ctrl+G.",
-  "3.2": "VS Code host lab: connect to jsai-sandbox with Remote-SSH, open the Extensions view and note which extensions run on the remote. Confirm the remote's VS Code Server lives in ~/.vscode-server on the sandbox.",
+  "3.2": "VS Code host lab: connect to your sandbox VM with Remote-SSH, open the Extensions view and note which extensions run on the remote. Confirm the remote's VS Code Server lives in ~/.vscode-server on the sandbox.",
   "3.3": "VS Code host lab: in cert-quiz, turn on 'Render Whitespace: all', break the indentation in a scratch .py file, save, and watch ruff format fix it. Check the status bar shows Spaces: 4 and LF.",
   "3.4": "VS Code host lab: make a change in a scratch branch, review it in the Source Control diff view, stage one hunk only, and commit from the integrated terminal."
  },

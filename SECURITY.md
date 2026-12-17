@@ -105,5 +105,6 @@ is checksum-verified.
 
 ## Reporting a problem
 
-This repository is private. If you have access and find an issue, open a private issue
-or use the contact in https://c3rb3rus.ai/.well-known/security.txt.
+Please don't open a public issue for a security problem. Use GitHub's private
+vulnerability reporting instead: the Security tab of this repository, then
+"Report a vulnerability".
