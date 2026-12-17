@@ -195,4 +195,13 @@ The SY0-701 pack's domain names, weights, objective titles and condensed topic t
 
 ## License
 
-MIT
+Copyright (C) 2026 c3rb3rus-ai.
+
+cert-quiz is free software under the GNU Affero General Public License, version 3 only
+(SPDX: `AGPL-3.0-only`); see [LICENSE](LICENSE). If you run a modified version for other
+people over a network, you must offer them its source code. For other licensing terms, contact
+the copyright holder through https://github.com/c3rb3rus-ai.
+
+Third-party material is not covered by this license: CompTIA's exam objective text in
+`packs/sy0-701.json` (see Attribution) and the vendored xterm.js in `web/vendor/` (its own MIT
+license).
