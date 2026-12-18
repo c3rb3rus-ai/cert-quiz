@@ -1024,19 +1024,43 @@ async function refreshInfo() {
 // Opening a new #t= link in a tab that's already open only changes the hash; reload so it's used.
 window.addEventListener("hashchange", () => { if (/t=/.test(location.hash)) location.reload(); });
 
+// First launch in a new browser, or as a home-screen app (iOS keeps the installed app's storage
+// separate from Safari's, so it starts without the token): paste the #t= link or the token once.
+function parseToken(text) {
+  const s = String(text || "").trim();
+  const m = s.match(/[#&]t=([A-Za-z0-9_-]{20,200})$/) || s.match(/^([A-Za-z0-9_-]{20,200})$/);
+  return m ? m[1] : null;
+}
+
+function tokenScreen(problem) {
+  const inp = h("input", { type: "password", id: "tok", autocomplete: "off", autocapitalize: "off",
+    spellcheck: "false", placeholder: "Paste the link or token", "aria-label": "Session token" });
+  const msg = h("p", { class: "small", style: "color:var(--bad)", text: problem || "" });
+  const save = () => {
+    const t = parseToken(inp.value);
+    if (!t) { msg.textContent = "That doesn't look like the quiz link or token."; return; }
+    store("cq-token", t); inp.value = ""; location.replace(location.pathname);
+  };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") save(); });
+  show(h("div", { class: "card" }, h("h3", { text: "Session token needed" }),
+    h("p", { text: "This browser or app hasn't saved the quiz's session token yet (or its data was cleared). " +
+      "Paste the full link that ends in #t=… or just the token. It's in your password manager " +
+      "(Bitwarden: \"cert-quiz — web link\"). It's kept on this device only." }),
+    h("div", { class: "row" }, inp, h("button", { class: "btn primary", type: "button", text: "Save", onclick: save })),
+    msg));
+  inp.focus();
+}
+
 async function boot() {
   const m = location.hash.match(/t=([A-Za-z0-9_-]+)/);
   if (m) { TOKEN = m[1]; store("cq-token", TOKEN); history.replaceState(null, "", location.pathname); }
   else TOKEN = store("cq-token") || "";
-  if (!TOKEN) {
-    show(h("div", { class: "card result wrong" }, h("h3", { text: "Missing session token" }),
-      h("p", { text: "This browser hasn't saved the quiz's session token yet (or its site data was cleared)." }),
-      h("p", { text: "Open the full link that ends in #t=… once. It's in your password manager " +
-        "(or printed by cert-quiz in the terminal). After that, the plain address works in this browser." })));
-    return;
-  }
+  if (!TOKEN) { tokenScreen(); return; }
   try { INFO = await api("GET", "/api/info"); }
-  catch (e) { show(h("div", { class: "card result wrong" }, h("h3", { text: "Can't start" }), e.message)); return; }
+  catch (e) {
+    if (/token/i.test(e.message)) { store("cq-token", ""); tokenScreen("That token was refused. Paste it again."); return; }
+    show(h("div", { class: "card result wrong" }, h("h3", { text: "Can't start" }), e.message)); return;
+  }
   $("#brand").textContent = `cert-quiz · ${INFO.pack}`;
   const sel = $("#packsel");
   if (INFO.packs.length > 1) {

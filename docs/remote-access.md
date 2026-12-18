@@ -140,6 +140,14 @@ systemctl --user daemon-reload && sudo systemctl daemon-reload
 systemctl --user start cert-quiz-alert@test.service      # test push
 ```
 
+## Home-screen app (iPhone)
+
+In Safari, open the quiz (log in through Access as usual), then Share > Add to Home Screen.
+The icon opens it full screen. iOS gives the home-screen app its own storage, separate from
+Safari, so the first launch shows "Session token needed": paste the `#t=` link (or just the
+token) from your password manager once. The Access login also happens once inside the app and
+lasts as long as the Access session (24 h here).
+
 ## Each new browser
 
 The browser stores the session token after you open the full `#t=` link once. A new browser or

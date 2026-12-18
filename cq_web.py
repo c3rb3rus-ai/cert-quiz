@@ -41,11 +41,17 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/style.css": ("style.css", "text/css; charset=utf-8"),
           "/vendor/xterm.js": ("vendor/xterm.js", "text/javascript; charset=utf-8"),
           "/vendor/addon-fit.js": ("vendor/addon-fit.js", "text/javascript; charset=utf-8"),
-          "/vendor/xterm.css": ("vendor/xterm.css", "text/css; charset=utf-8")}
+          "/vendor/xterm.css": ("vendor/xterm.css", "text/css; charset=utf-8"),
+          # Installable web app (PWA): manifest and icons. No token in any of these; start_url is "/".
+          "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+          "/icon-192.png": ("icon-192.png", "image/png"),
+          "/icon-512.png": ("icon-512.png", "image/png"),
+          "/icon-maskable-512.png": ("icon-maskable-512.png", "image/png"),
+          "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
 MAX_BODY = 64 * 1024
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                               "img-src 'self' data:; connect-src 'self'; base-uri 'none'; "
+                               "img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; "
                                "form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",

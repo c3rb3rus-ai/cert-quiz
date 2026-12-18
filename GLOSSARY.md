@@ -19,6 +19,10 @@ Settled 2026-12-07 (glossary round 1).
 - **PBQ**: performance-based item (ordering, matching, table, multi-part). It can earn partial credit.
 - **Study guide**: the per-objective notes, resources and labs shown in the Study guide tab or with `--guide`.
 
+## Using it
+
+- **Home-screen app**: the browser version installed to a phone's home screen or as a desktop app (a PWA). Same server and login; it keeps its own copy of the session token.
+
 ## Labs
 
 - **Host lab**: a written exercise you do on your own machine. Nothing checks it automatically.

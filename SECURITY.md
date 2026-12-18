@@ -73,7 +73,7 @@ policy or a hostname added without an Access app, still ends in a 403 at layer 3
 
 ## Checks on every push
 
-CI (`.github/workflows/ci.yml`) runs pytest (108 tests, including the Access fail-closed
+CI (`.github/workflows/ci.yml`) runs pytest (109 tests, including the Access fail-closed
 matrix and the request-gate tests), ruff with the bandit security rules, and a gitleaks
 scan of the full git history. Actions are pinned by commit SHA, and the gitleaks download
 is checksum-verified.
@@ -109,6 +109,13 @@ is checksum-verified.
 |---|---|---|
 | ntfy push when a service fails | A secret leaking into the alert, or alert spam. | The message carries only unit name, host and time, never logs. Unit names are checked against a safe character set and the URL must be http(s). One alert per unit per 30 minutes. |
 | ntfy token stored as a plain file | Theft of the token. | Mode 600, write-only access to one topic, so the worst case is fake alerts. Kept out of the TPM on purpose so alerts still work when the TPM is reset (the November outage). |
+
+## Review notes, 2026-12-18 (v1.8 installable app)
+
+| Change | Risk considered | Control |
+|---|---|---|
+| Manifest and icons served like `app.js` | Leaking the token through install metadata. | No token anywhere in them; `start_url` is `/`. They are still behind Access and the host check. CSP gains only `manifest-src 'self'`. |
+| Token paste screen | Pasting something hostile, or a wrong token being kept. | Accepts only `[A-Za-z0-9_-]{20,200}` (bare or after `#t=`), stored in this device's localStorage only, never sent anywhere but the `X-Token` header; a token the server refuses is cleared. Rendered with text nodes only. |
 
 ## Reporting a problem
 

@@ -79,3 +79,22 @@ def test_non_json_body_is_refused(server):
     status, _, _ = call(server, "POST", "/api/quiz/end",
                         headers={"Content-Type": "text/plain", "Content-Length": "2"}, body=b"{}")
     assert status == 415
+
+
+def test_installable_app_files_are_served_without_the_token(server):
+    """The PWA manifest and icons load like app.js: no token needed, nothing secret inside."""
+    import json
+    import struct
+
+    status, headers, body = call(server, path="/manifest.webmanifest", headers={"X-Token": None})
+    assert status == 200 and headers["Content-Type"] == "application/manifest+json"
+    m = json.loads(body)
+    assert m["start_url"] == "/" and m["scope"] == "/" and m["display"] == "standalone"
+    assert "t=" not in body.decode()
+    assert "manifest-src 'self'" in headers["Content-Security-Policy"]
+    for icon in m["icons"] + [{"src": "/apple-touch-icon.png", "sizes": "180x180"}]:
+        status, headers, png = call(server, path=icon["src"], headers={"X-Token": None})
+        assert status == 200 and headers["Content-Type"] == "image/png"
+        assert png[:8] == b"\x89PNG\r\n\x1a\n"
+        w, h = struct.unpack(">II", png[16:24])
+        assert f"{w}x{h}" == icon["sizes"]
