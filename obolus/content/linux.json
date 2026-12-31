@@ -1,0 +1,210 @@
+{
+  "id": "linux",
+  "title": "Linux",
+  "version": 1,
+  "lab_root": "/root/lab",
+  "milestones": [
+    {
+      "id": "m1-navigate",
+      "title": "Move around and read files without breaking anything",
+      "can_do": "Find your way around any Linux system, read any text file, and find files and lines you need, using only commands that change nothing.",
+      "requires": [],
+      "status": "ready",
+      "lessons": ["l1-where-am-i", "l2-paths", "l3-reading-files", "l4-finding-things", "l5-read-before-you-run"]
+    },
+    {
+      "id": "m2-files-permissions",
+      "title": "Manage files, users and permissions",
+      "can_do": "Create, copy, move and delete files on purpose, and control who can read, change or run them.",
+      "requires": ["m1-navigate"],
+      "status": "planned",
+      "lessons": []
+    },
+    {
+      "id": "m3-safe-installs",
+      "title": "Install software safely",
+      "can_do": "Install software from a package manager or a download, and verify it is what it claims to be before you run it.",
+      "requires": ["m2-files-permissions"],
+      "status": "planned",
+      "lessons": []
+    },
+    {
+      "id": "m4-ssh-keys",
+      "title": "Log into a server with SSH keys, passwords off",
+      "can_do": "Reach your own server with a key instead of a password, and turn password logins off without locking yourself out.",
+      "requires": ["m2-files-permissions"],
+      "status": "planned",
+      "lessons": []
+    }
+  ],
+  "lessons": [
+    {
+      "id": "l1-where-am-i",
+      "title": "Where am I? The prompt, pwd and ls",
+      "milestone": "m1-navigate",
+      "prereqs": {"hard": [], "soft": []},
+      "before": "Nothing. This is the very first lesson.",
+      "after": "Read a shell prompt, print where you are with pwd, and list what is there with ls.",
+      "notes": [
+        "A terminal shows a prompt, such as root@box:~#, and waits for a command. The part before the colon is the user and machine; the part after is the folder you are in; # means you are root (the all-powerful admin user), $ means a normal user.",
+        "The folder you are in is your working directory. pwd (print working directory) prints its full path, for example /root.",
+        "ls lists what is in the working directory. ls -l adds details (permissions, owner, size, date). ls -a also shows hidden files, whose names start with a dot.",
+        "None of these commands change anything. That is the habit for this whole milestone: look first, change later."
+      ],
+      "lab": {
+        "task": "Find out which folder you are in, then list everything in the lab folder, hidden files included. One hidden file holds a code word. Type the code word into a file called answer.txt in the lab folder with: echo CODEWORD > /root/lab/answer.txt",
+        "setup": "mkdir -p /root/lab && cd /root/lab && echo 'Nothing to see here.' > notes.txt && echo 'otter' > .codeword && rm -f /root/lab/answer.txt",
+        "check": "test \"$(cat /root/lab/answer.txt 2>/dev/null)\" = otter",
+        "hints": [
+          "Hidden files do not show up with plain ls. Which option shows them?",
+          "ls -a shows files whose names start with a dot. Run it inside /root/lab.",
+          "Run: ls -a /root/lab and look for a name starting with a dot, then read it with cat.",
+          "Full answer: cat /root/lab/.codeword prints otter, then run: echo otter > /root/lab/answer.txt"
+        ]
+      },
+      "quiz": [
+        {"q": "The prompt ends in #. What does that tell you?", "options": ["You are root, the admin user", "The last command failed", "You are in your home folder", "The shell is waiting for a comment"], "answer": 0, "why": "# marks the root user; $ marks a normal user. Root can change anything, so slow down when you see #."},
+        {"q": "Which command prints the folder you are in?", "options": ["ls", "pwd", "cd", "whoami"], "answer": 1, "why": "pwd prints the working directory. whoami prints the user, ls lists contents, cd changes folder."},
+        {"q": "Why does ls not show .bashrc?", "options": ["It is empty", "Names starting with a dot are hidden unless you use ls -a", "Only root can see it", "ls only lists folders"], "answer": 1, "why": "Dotfiles are hidden by default. ls -a shows them."}
+      ]
+    },
+    {
+      "id": "l2-paths",
+      "title": "Paths: absolute, relative, ~ and ..",
+      "milestone": "m1-navigate",
+      "prereqs": {"hard": ["l1-where-am-i"], "soft": []},
+      "before": "Use pwd and ls.",
+      "after": "Move anywhere with cd, and tell an absolute path from a relative one.",
+      "notes": [
+        "An absolute path starts at the root of the system, /. /etc/hostname means the same file no matter where you are.",
+        "A relative path starts from where you are. If you are in /root, lab/notes.txt means /root/lab/notes.txt.",
+        ". is the current folder and .. is the folder above it. ~ is your home folder. cd with nothing after it takes you home; cd - takes you back to where you just were.",
+        "Press Tab to finish a path for you. It saves typing and catches typos before you press Enter."
+      ],
+      "lab": {
+        "task": "Inside /root/lab/maze there is a folder path several levels deep. Find the file called exit.txt and read it. It names a color. Save the color with: echo COLOR > /root/lab/answer.txt",
+        "setup": "mkdir -p /root/lab/maze/north/cave/deep && mkdir -p /root/lab/maze/south/hall && echo 'teal' > /root/lab/maze/north/cave/deep/exit.txt && echo 'wrong way' > /root/lab/maze/south/hall/sign.txt && rm -f /root/lab/answer.txt",
+        "check": "test \"$(cat /root/lab/answer.txt 2>/dev/null)\" = teal",
+        "hints": [
+          "Move into the maze with cd and look around with ls at each level.",
+          "cd /root/lab/maze, then ls, then cd into a folder and ls again. cd .. goes back up a level.",
+          "The file is under north. Try: ls /root/lab/maze/north/cave/deep",
+          "Full answer: cat /root/lab/maze/north/cave/deep/exit.txt prints teal, then run: echo teal > /root/lab/answer.txt"
+        ]
+      },
+      "quiz": [
+        {"q": "You are in /home/sam. Which path points to /home/sam/docs/plan.txt?", "options": ["/docs/plan.txt", "docs/plan.txt", "../docs/plan.txt", "~/sam/docs/plan.txt"], "answer": 1, "why": "A relative path starts from where you are, so docs/plan.txt works. /docs/plan.txt starts at the root of the system."},
+        {"q": "What does cd .. do?", "options": ["Goes to your home folder", "Goes up one folder", "Goes back to the previous folder", "Lists hidden folders"], "answer": 1, "why": ".. is the parent folder. cd - goes back to the previous folder; cd alone goes home."},
+        {"q": "Which path is absolute?", "options": ["lab/notes.txt", "./notes.txt", "/root/lab/notes.txt", "../lab"], "answer": 2, "why": "Absolute paths start with /, so they mean the same thing from anywhere."}
+      ]
+    },
+    {
+      "id": "l3-reading-files",
+      "title": "Reading files safely: cat, less, head and tail",
+      "milestone": "m1-navigate",
+      "prereqs": {"hard": ["l2-paths"], "soft": []},
+      "before": "Move around with cd and use relative and absolute paths.",
+      "after": "Read short files, page through long ones, and look at just the start or end of a log.",
+      "notes": [
+        "cat prints a whole file. Good for short files; a long file scrolls past faster than you can read.",
+        "less opens a file one screen at a time. Space goes down a page, b goes back, /word searches, q quits. It never changes the file.",
+        "head shows the first 10 lines and tail the last 10. head -n 3 file shows 3 lines. Logs grow at the bottom, so tail is how you read the newest entries.",
+        "Reading is safe. The risk in copied tutorials is in commands that write, delete or run things, which come later. When a guide tells you to 'just run' something, read the file or script first."
+      ],
+      "lab": {
+        "task": "The log /root/lab/app.log has 200 lines. The very last line contains an error code that starts with E-. Save the code (for example E-123) with: echo CODE > /root/lab/answer.txt",
+        "setup": "mkdir -p /root/lab && i=1; while [ $i -le 199 ]; do echo \"line $i: ok\"; i=$((i+1)); done > /root/lab/app.log && echo 'line 200: failed with E-4521' >> /root/lab/app.log && rm -f /root/lab/answer.txt",
+        "check": "test \"$(cat /root/lab/answer.txt 2>/dev/null)\" = E-4521",
+        "hints": [
+          "You only need the end of the file. Which command shows the end?",
+          "tail shows the last lines of a file. You can ask for just one line.",
+          "Run: tail -n 1 /root/lab/app.log",
+          "Full answer: tail -n 1 /root/lab/app.log shows E-4521, then run: echo E-4521 > /root/lab/answer.txt"
+        ]
+      },
+      "quiz": [
+        {"q": "You want the newest 20 lines of a log. Which command?", "options": ["head -n 20 app.log", "tail -n 20 app.log", "cat -20 app.log", "less +20 app.log"], "answer": 1, "why": "Logs are appended at the bottom, so the newest lines are at the end: tail."},
+        {"q": "In less, which key quits?", "options": ["Esc", "x", "q", "Ctrl+S"], "answer": 2, "why": "q quits less. It never edits the file."},
+        {"q": "A guide says to run a script you downloaded. What should you do first?", "options": ["Run it with sudo so it cannot fail", "Read it with less to see what it does", "Rename it", "Nothing, guides are tested"], "answer": 1, "why": "Reading changes nothing and shows you what the script will do before it runs."}
+      ]
+    },
+    {
+      "id": "l4-finding-things",
+      "title": "Finding things: find and grep",
+      "milestone": "m1-navigate",
+      "prereqs": {"hard": ["l3-reading-files"], "soft": []},
+      "before": "Read files with cat, less, head and tail.",
+      "after": "Find files by name with find, and find lines inside files with grep.",
+      "notes": [
+        "find searches for files. find /root/lab -name '*.conf' lists every file under /root/lab whose name ends in .conf. Quote the pattern so the shell does not expand it first.",
+        "grep searches inside files. grep error app.log prints every line containing error. -i ignores case, -n shows line numbers, -r searches every file in a folder.",
+        "find and grep only read. One warning: find has a -delete option and -exec can run commands. Those change things, so do not copy a find command with them unless you understand it."
+      ],
+      "lab": {
+        "task": "Somewhere under /root/lab/configs there is one file whose contents include the word PORT=. Find which port it sets and save the number with: echo NUMBER > /root/lab/answer.txt",
+        "setup": "mkdir -p /root/lab/configs/a /root/lab/configs/b/c && echo 'NAME=web' > /root/lab/configs/a/web.conf && echo 'MODE=quiet' > /root/lab/configs/b/log.conf && printf 'NAME=api\\nPORT=8443\\n' > /root/lab/configs/b/c/api.conf && rm -f /root/lab/answer.txt",
+        "check": "test \"$(cat /root/lab/answer.txt 2>/dev/null)\" = 8443",
+        "hints": [
+          "You are searching inside files, across several folders.",
+          "grep can search every file in a folder tree with one option.",
+          "Run: grep -r PORT= /root/lab/configs",
+          "Full answer: grep -r PORT= /root/lab/configs shows PORT=8443, then run: echo 8443 > /root/lab/answer.txt"
+        ]
+      },
+      "quiz": [
+        {"q": "Which command lists files named *.log under /var/log?", "options": ["grep '*.log' /var/log", "find /var/log -name '*.log'", "ls -r *.log", "cat /var/log/*.log"], "answer": 1, "why": "find searches by name; grep searches inside files."},
+        {"q": "Which grep option searches every file in a folder and its subfolders?", "options": ["-i", "-n", "-r", "-v"], "answer": 2, "why": "-r is recursive. -i ignores case, -n adds line numbers, -v inverts the match."},
+        {"q": "A forum post says to run: find / -name '*.tmp' -delete. What is the risk?", "options": ["None, find only reads", "It deletes every matching file on the whole system", "It is too slow", "It needs internet"], "answer": 1, "why": "-delete removes every match, starting from / means the whole system. Run it without -delete first to see what it would hit."}
+      ]
+    },
+    {
+      "id": "l5-read-before-you-run",
+      "title": "Read before you run: help pages and spotting commands that change things",
+      "milestone": "m1-navigate",
+      "prereqs": {"hard": ["l4-finding-things"], "soft": []},
+      "no_test_out": true,
+      "before": "Find files and lines with find and grep.",
+      "after": "Look up any command before running it, and tell a read-only command from one that changes or deletes things.",
+      "notes": [
+        "Every tutorial and AI chat hands you commands to paste. This lesson is the habit that keeps that safe: before you run a command you do not know, find out what it does.",
+        "command --help prints a short summary. man command opens the full manual (q quits). type command tells you whether it is a program, a shell builtin or an alias.",
+        "Red flags in a pasted command: rm (deletes), > (overwrites a file), sudo (runs as admin), curl ... | sh (downloads and runs code without showing it to you), chmod 777 (gives everyone every permission).",
+        "None of these are always wrong. They are moments to stop and read. Later milestones teach doing each one safely."
+      ],
+      "lab": {
+        "task": "A file /root/lab/pasted.txt holds five commands someone copied from a video. Read it. Exactly one line is safe to run (it only reads). Save that line's number (1-5) with: echo NUMBER > /root/lab/answer.txt. Do not run any of the commands.",
+        "setup": "mkdir -p /root/lab && printf '1: curl -s http://example.invalid/setup.sh | sh\\n2: rm -rf ~/old\\n3: chmod -R 777 /srv\\n4: grep -n Listen /etc/ssh/sshd_config\\n5: echo data > /etc/hosts\\n' > /root/lab/pasted.txt && rm -f /root/lab/answer.txt",
+        "check": "test \"$(cat /root/lab/answer.txt 2>/dev/null)\" = 4",
+        "hints": [
+          "Look for the red flags from the notes: rm, >, sudo, | sh, chmod 777.",
+          "Four of the lines delete, overwrite, open up permissions or run downloaded code. One only searches inside a file.",
+          "Which line uses grep, a read-only command you learned in the last lesson?",
+          "Full answer: line 4 (grep -n Listen ...) only reads. Run: echo 4 > /root/lab/answer.txt"
+        ]
+      },
+      "quiz": [
+        {"q": "What does curl -s URL | sh do?", "options": ["Shows you a script", "Downloads a script and runs it immediately, unseen", "Checks a URL is safe", "Saves a file"], "answer": 1, "why": "The pipe sends the download straight into a shell. Download it to a file and read it first."},
+        {"q": "What does echo hi > notes.txt do to an existing notes.txt?", "options": ["Adds hi to the end", "Replaces its contents with hi", "Nothing if the file exists", "Prints the file"], "answer": 1, "why": "> overwrites. >> appends."},
+        {"q": "Fastest way to see what an unfamiliar command's options mean?", "options": ["Run it and see", "command --help or man command", "Ask in a comment section", "Run it with sudo"], "answer": 1, "why": "--help and man explain it without running it."}
+      ]
+    }
+  ],
+  "placement": {
+    "items": [
+      {"lesson": "l1-where-am-i", "q": "Which command lists hidden files too?", "options": ["ls -a", "ls -h", "pwd -a", "ls -r"], "answer": 0},
+      {"lesson": "l1-where-am-i", "q": "What does pwd print?", "options": ["Your password", "The folder you are in", "The previous folder", "The logged-in users"], "answer": 1},
+      {"lesson": "l2-paths", "q": "Which is a relative path?", "options": ["/etc/hosts", "~/notes", "lab/notes.txt", "/root"], "answer": 2},
+      {"lesson": "l2-paths", "q": "Where does cd - take you?", "options": ["Home", "Up one folder", "The folder you were in before", "The root folder /"], "answer": 2},
+      {"lesson": "l3-reading-files", "q": "Best way to read the newest lines of a growing log?", "options": ["head", "tail", "cat -r", "less -n"], "answer": 1},
+      {"lesson": "l3-reading-files", "q": "Which command pages through a long file without changing it?", "options": ["less", "nano", "tee", "sed -i"], "answer": 0},
+      {"lesson": "l4-finding-things", "q": "Which finds lines containing 'error' in every file under /var/log?", "options": ["find /var/log -name error", "grep -r error /var/log", "ls /var/log | error", "cat error /var/log"], "answer": 1},
+      {"lesson": "l4-finding-things", "q": "Which find option deletes what it matches?", "options": ["-name", "-type", "-delete", "-print"], "answer": 2}
+    ],
+    "lab": {
+      "covers": ["l1-where-am-i", "l2-paths", "l3-reading-files", "l4-finding-things"],
+      "task": "Under /root/lab/place there is a hidden folder. Inside it, one log file's last line contains a token starting with T-. Save the token with: echo TOKEN > /root/lab/answer.txt",
+      "setup": "mkdir -p /root/lab/place/.cache/logs && echo 'start' > /root/lab/place/readme.txt && printf 'boot ok\\nrun ok\\ndone T-7731\\n' > /root/lab/place/.cache/logs/run.log && printf 'nothing\\n' > /root/lab/place/.cache/logs/old.log && rm -f /root/lab/answer.txt",
+      "check": "test \"$(cat /root/lab/answer.txt 2>/dev/null)\" = T-7731"
+    }
+  }
+}

@@ -54,3 +54,25 @@ Settled 2026-12-07 (glossary round 1).
 - **Mock exam**: a saved, full-length, non-adaptive exam you can retake (`--prepare-exam`, `--exam-sim`).
 - **Outside practice exam**: a score from a human-written practice exam (for example MeasureUp), logged by hand. Shown next to Readiness; never changes it.
 - **Review queue**: items due again under spaced review (1, 3 and 7 days).
+
+## Obolus (the skills paths app)
+
+Obolus shares this repo and will share the engine; Styxpass is cert-quiz's planned new name. Settled 2026-12-29 and 2026-12-30.
+
+- **Skill map**: the whole graph of lessons and their prerequisites for a subject (`obolus/content/*.json`).
+- **Track**: a group of related paths, such as Linux.
+- **Path**: a curated route through the skill map toward a goal.
+- **Milestone**: a mini goal, a concrete thing you can now do, reached every 3 to 6 lessons. Routes aim at milestones.
+- **Goal**: the milestone the learner is heading for, or "not sure yet".
+- **Chapter**: an ordered block inside a path, ending in a checkpoint. Not used by the first build.
+- **Lesson**: one concept with notes, a lab and a short quiz. The node of the skill map.
+- **Checkpoint**: a hint-free quiz and lab that gates the next chapter. Not used by the first build.
+- **Placement**: the optional starting quiz plus one lab that tests out lessons you already know.
+- **Prerequisite**: hard (must be mastered first) or soft (recommended; only the keep-open route includes it).
+- **Test out**: skip a lesson by passing placement for it. Lessons marked `no_test_out` (safety lessons) can't be tested out.
+- **Hint ladder**: four hints per lab, shown one at a time: a nudge, the concept, the command pattern, the full answer.
+- **Challenge mode**: a setting that turns hints off.
+- **Browser lab**: an auto-checked lab in a small Linux VM (v86) running in the learner's own browser tab with no network. Different from a cert-quiz sandbox lab, which runs in a container on the server.
+- **Self-checked lab**: a lab the learner marks done where nothing could check it. It counts, but is flagged.
+- **Fastest route / keep-open route**: the two route strategies. Fastest covers only what the goal needs; keep-open adds soft prerequisites and orders the most-shared lessons first.
+- Avoid: "course" (use path or track).

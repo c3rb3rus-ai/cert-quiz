@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .venv/
+
+# Obolus: v86 emulator files fetched by scripts/fetch-v86.sh
+obolus/vendor/
