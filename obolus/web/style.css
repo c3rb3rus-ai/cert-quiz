@@ -38,7 +38,7 @@ fieldset { border: 1px solid var(--border); border-radius: 8px; margin: .75rem 0
 .pick { display: flex; flex-direction: column; text-align: left; background: var(--bg); color: var(--text); border-color: var(--border); border-radius: var(--radius); max-width: 15rem; }
 .notice { border-left: 4px solid var(--warn); padding-left: .75rem; }
 .win { border-left: 4px solid var(--ok); padding-left: .75rem; }
-.term { height: 320px; background: #14110f; border-radius: 8px; padding: .25rem; margin: .5rem 0; }
+.term { height: 320px; overflow: hidden; background: #14110f; border-radius: 8px; padding: .25rem; margin: .5rem 0; }
 .hints li { margin: .3rem 0; }
 .quiz .right { border-color: var(--ok); }
 .quiz .wrong { border-color: var(--bad); }

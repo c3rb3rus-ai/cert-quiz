@@ -23,11 +23,12 @@ export async function labAvailable() {
 let vm = null;
 let term = null;
 let buffer = "";
+let muted = false; // true while the app runs its own setup or check commands
 const waiters = [];
 
 function onByte(byte) {
   const ch = String.fromCharCode(byte);
-  term?.write(ch);
+  if (!muted) term?.write(ch);
   buffer = (buffer + ch).slice(-4000);
   for (const w of [...waiters]) {
     if (w.re.test(buffer)) {
@@ -80,6 +81,7 @@ export async function startLab(container, onStatus) {
     autostart: true,
     disable_keyboard: true,
     disable_mouse: true,
+    disable_speaker: true, // the speaker needs a blob: audio worklet, which the CSP blocks
     // No net_device: the lab computer has no network at all.
   });
   vm.add_listener("serial0-output-byte", onByte);
@@ -101,9 +103,16 @@ async function run(snippet, ms = 20000) {
   const pass = new RegExp(`OBX-${n + seq}-P`);
   const fail = new RegExp(`OBX-${n + seq}-F`);
   buffer = "";
-  vm.serial0_send(` ( ${snippet} ) >/dev/null 2>&1 && echo OBX-$((${n}+${seq}))-P || echo OBX-$((${n}+${seq}))-F\n`);
-  const out = await waitFor(new RegExp(`${pass.source}|${fail.source}`), ms);
-  return pass.test(out);
+  muted = true; // keep the app's own commands out of the learner's terminal
+  try {
+    vm.serial0_send(` ( ${snippet} ) >/dev/null 2>&1 && echo OBX-$((${n}+${seq}))-P || echo OBX-$((${n}+${seq}))-F\n`);
+    const out = await waitFor(new RegExp(`${pass.source}|${fail.source}`), ms);
+    await waitFor(PROMPT, 5000).catch(() => {});
+    return pass.test(out);
+  } finally {
+    muted = false;
+    vm.serial0_send("\n"); // a fresh prompt for the learner
+  }
 }
 
 export async function setupLab(setup) {

@@ -19,7 +19,7 @@ VGABIOS_SHA256="0294200cc57bea6bcf6e5592394952561598205d726b70173c2d55c503fdaa30
 
 # Small Buildroot Linux image published by the v86 project.
 LINUX_URL="https://i.copy.sh/buildroot-bzimage68.bin"
-LINUX_SHA256="${OBOLUS_LINUX_SHA256:-}"   # pinned below once reviewed; see the note at the end
+LINUX_SHA256="507a759c70ab7a490a233be454d0b5b88bc667956a410b531cb4edc091e2eb1c"   # pinned 2026-12-31, booted and tested
 
 fetch() { # url file expected_sha256
   curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/$2" "$1"
@@ -37,14 +37,6 @@ fetch "$BIOS_URL/vgabios.bin" vgabios.bin "$VGABIOS_SHA256"
 cp "$tmp/seabios.bin" "$tmp/vgabios.bin" "$dest/"
 
 curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/linux.bin" "$LINUX_URL"
-got="$(sha256sum "$tmp/linux.bin" | cut -d' ' -f1)"
-if [ -n "$LINUX_SHA256" ] && [ "$got" != "$LINUX_SHA256" ]; then
-  echo "Linux image hash mismatch: got $got, expected $LINUX_SHA256" >&2
-  exit 1
-fi
+echo "$LINUX_SHA256  $tmp/linux.bin" | sha256sum -c --quiet -
 cp "$tmp/linux.bin" "$dest/linux.bin"
-if [ -z "$LINUX_SHA256" ]; then
-  echo "NOTE: the Linux image is not pinned yet. Its SHA-256 is $got"
-  echo "      Pin it in this script (LINUX_SHA256) after checking it matches what the v86 project publishes."
-fi
 echo "v86 files are in $dest"

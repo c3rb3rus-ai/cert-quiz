@@ -10,7 +10,7 @@ apps, Styxpass (certifications) and Obolus (skills).
 
 ```bash
 python3 obolus/serve.py          # http://127.0.0.1:8766/
-scripts/fetch-v86.sh             # optional: the in-browser lab computer (about 4 MB + a Linux image)
+scripts/fetch-v86.sh             # optional: the in-browser lab computer (about 12 MB, every file hash-checked)
 ```
 
 Without the v86 files the app still works: labs fall back to self-checked, and placement can't

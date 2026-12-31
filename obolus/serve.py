@@ -22,10 +22,13 @@ ROUTES = {
     "/": HERE / "web",
 }
 
-# v86 compiles WebAssembly ('wasm-unsafe-eval') and loads its BIOS and Linux image with fetch
-# (connect-src 'self'). xterm.js sets inline styles. Nothing loads from another origin.
+# v86 compiles WebAssembly ('wasm-unsafe-eval'), loads its BIOS and Linux image with fetch
+# (connect-src 'self') and runs its timer in a worker it creates from a blob: URL (worker-src).
+# Only same-origin script can mint a blob: URL. xterm.js sets inline styles. Nothing loads
+# from another origin.
 CSP = (
-    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; "
+    "style-src 'self' 'unsafe-inline'; "
     "connect-src 'self'; img-src 'self' data:; media-src 'none'; frame-ancestors 'none'; "
     "base-uri 'none'; form-action 'none'"
 )
